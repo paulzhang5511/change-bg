@@ -1,0 +1,17 @@
+[package]
+name = "change-bg-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "PC CLI for change-bg-core"
+
+[[bin]]
+name = "change-bg"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+change-bg-core = { workspace = true, features = ["ort-static"] }
+clap = { version = "4", features = ["derive"] }
+dirs = "6"
+image.workspace = true

@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = ["crates/change-bg-core", "crates/change-bg-cli", "crates/change-bg-ffi"]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[workspace.dependencies]
+anyhow = "1"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "webp"] }
+ndarray = "0.16"
+ort = { version = "=2.0.0-rc.10", default-features = false, features = ["std", "ndarray"] }
+ureq = "2"
+change-bg-core = { path = "crates/change-bg-core", default-features = false }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

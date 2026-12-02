@@ -1,0 +1,23 @@
+[package]
+name = "change-bg-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "C ABI + JNI bindings of change-bg-core for Android / PC embedding"
+
+[lib]
+name = "change_bg_ffi"
+crate-type = ["cdylib", "staticlib"]
+
+[features]
+default = ["dynamic"]
+# Android / 宿主自带 ONNX Runtime：运行时 dlopen（nativeInit / cbg_set_ort_path 传路径）
+dynamic = ["change-bg-core/ort-dynamic", "ort/load-dynamic"]
+# PC 嵌入：构建时自动下载并静态链接 ONNX Runtime（无需 cbg_set_ort_path）
+static = ["change-bg-core/ort-static", "ort/download-binaries", "ort/copy-dylibs"]
+
+[dependencies]
+anyhow.workspace = true
+change-bg-core.workspace = true
+jni = "0.21"
+ort.workspace = true

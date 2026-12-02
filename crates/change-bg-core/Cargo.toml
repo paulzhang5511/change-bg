@@ -1,0 +1,20 @@
+[package]
+name = "change-bg-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Cross-platform image background replacement core (Android / PC), local ONNX segmentation"
+
+[features]
+default = ["ort-static"]
+# PC：构建时自动下载并静态链接 ONNX Runtime
+ort-static = ["ort/download-binaries", "ort/copy-dylibs"]
+# Android / 自定义运行时：运行时 dlopen libonnxruntime（ORT_DYLIB_PATH）
+ort-dynamic = ["ort/load-dynamic"]
+
+[dependencies]
+anyhow.workspace = true
+image.workspace = true
+ndarray.workspace = true
+ort.workspace = true
+ureq.workspace = true

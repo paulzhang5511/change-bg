@@ -1,0 +1,8 @@
+/target
+/android/jniLibs
+
+# 生成的对比/输出图（体积大，不入库；只保留 3 张测试原图）
+/examples/*
+!/examples/portrait.jpg
+!/examples/clean.jpg
+!/examples/beach.jpg
