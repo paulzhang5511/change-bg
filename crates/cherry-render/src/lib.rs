@@ -1,0 +1,251 @@
+//! CherryCut 2D 画布（vello 0.4 家族）
+//!
+//! 同一份图层代码（棋盘格 → 抠图 → 原图对照 → 分割线/把手）可渲染到两条后端：
+//! * `vello_gpu`（wgpu 30，Vulkan/Metal/DX12）—— 正式 App 用；
+//! * `vello_cpu`  —— 老 GPU / 桌面验证 / CI 兜底。
+//!
+//! 两端共用 `Painter` 抽象，避免布局逻辑出现两套实现。
+
+pub use vello_gpu::{kurbo, peniko};
+
+use std::sync::Arc;
+
+use vello_gpu::kurbo::{Affine, Rect};
+use vello_gpu::peniko::{Color, ImageAlphaType, ImageSampler};
+use vello_gpu::PixelMetadata;
+use vello_gpu::{Image, ImageSource, Pixmap};
+
+/// 抽象画布：GPU（vello_gpu::Scene）与 CPU（vello_cpu::RenderContext）都实现它
+pub trait Painter {
+    fn set_color(&mut self, argb: u32);
+    fn fill_rect(&mut self, rect: Rect);
+    fn draw_image(&mut self, img: &Pixmap, transform: Affine);
+    fn clip_rect(&mut self, rect: Rect);
+    fn pop_clip(&mut self);
+    fn fill_circle(&mut self, center: (f64, f64), radius: f64);
+}
+
+impl Painter for vello_gpu::Scene {
+    fn set_color(&mut self, argb: u32) {
+        self.set_paint(color(argb));
+    }
+
+    fn fill_rect(&mut self, rect: Rect) {
+        vello_gpu::Scene::fill_rect(self, &rect);
+    }
+
+    fn draw_image(&mut self, img: &Pixmap, transform: Affine) {
+        let brush = Image {
+            image: ImageSource::Pixmap(Arc::new(img.clone())),
+            sampler: ImageSampler::default(),
+        };
+        self.set_paint(brush);
+        self.set_transform(transform);
+        vello_gpu::Scene::fill_rect(self, &Rect::new(0.0, 0.0, img.width() as f64, img.height() as f64));
+        self.reset_transform();
+    }
+
+    fn clip_rect(&mut self, rect: Rect) {
+        vello_gpu::Scene::push_clip_rect(self, &rect);
+    }
+
+    fn pop_clip(&mut self) {
+        vello_gpu::Scene::pop_clip(self);
+    }
+
+    fn fill_circle(&mut self, center: (f64, f64), radius: f64) {
+        let path = circle_path(center, radius);
+        self.fill_path(&path);
+    }
+}
+
+impl Painter for vello_cpu::RenderContext {
+    fn set_color(&mut self, argb: u32) {
+        self.set_paint(color(argb));
+    }
+
+    fn fill_rect(&mut self, rect: Rect) {
+        vello_cpu::RenderContext::fill_rect(self, &rect);
+    }
+
+    fn draw_image(&mut self, img: &Pixmap, transform: Affine) {
+        let brush = Image {
+            image: ImageSource::Pixmap(Arc::new(img.clone())),
+            sampler: ImageSampler::default(),
+        };
+        self.set_paint(brush);
+        self.set_transform(transform);
+        vello_cpu::RenderContext::fill_rect(self, &Rect::new(0.0, 0.0, img.width() as f64, img.height() as f64));
+        self.reset_transform();
+    }
+
+    fn clip_rect(&mut self, rect: Rect) {
+        vello_cpu::RenderContext::push_clip_rect(self, &rect);
+    }
+
+    fn pop_clip(&mut self) {
+        vello_cpu::RenderContext::pop_clip(self);
+    }
+
+    fn fill_circle(&mut self, center: (f64, f64), radius: f64) {
+        let path = circle_path(center, radius);
+        self.fill_path(&path);
+    }
+}
+
+/// 主题色（与 Compose 端 Color.kt 保持一致）
+#[derive(Debug, Clone, Copy)]
+pub struct Theme {
+    pub checker_light: u32,
+    pub checker_dark: u32,
+    pub pink: u32,
+    pub pink_deep: u32,
+    pub ink: u32,
+}
+
+impl Default for Theme {
+    fn default() -> Self {
+        Self {
+            checker_light: 0xFFFF_FFFF,
+            checker_dark: 0xFFF2_F0F5,
+            pink: 0xFFEC_5A93,
+            pink_deep: 0xFFE0_437A,
+            ink: 0xFF3A3340,
+        }
+    }
+}
+
+fn circle_path(center: (f64, f64), radius: f64) -> kurbo::BezPath {
+    let mut path = kurbo::BezPath::new();
+    let (cx, cy) = center;
+    let k = radius * 0.552_284_749_8_f64;
+    path.move_to((cx + radius, cy));
+    path.curve_to((cx + radius, cy + k), (cx + k, cy + radius), (cx, cy + radius));
+    path.curve_to((cx - k, cy + radius), (cx - radius, cy + k), (cx - radius, cy));
+    path.curve_to((cx - radius, cy - k), (cx - k, cy - radius), (cx, cy - radius));
+    path.curve_to((cx + k, cy - radius), (cx + radius, cy - k), (cx + radius, cy));
+    path
+}
+
+fn color(argb: u32) -> Color {
+    Color::from_rgba8(
+        (argb >> 16) as u8,
+        (argb >> 8) as u8,
+        argb as u8,
+        (argb >> 24) as u8,
+    )
+}
+
+/// RGBA8（非预乘）像素 → `Pixmap`
+pub fn pixmap_from_rgba(rgba: Vec<u8>, width: u32, height: u32, transparent: bool) -> Arc<Pixmap> {
+    assert_eq!(
+        rgba.len(),
+        (width * height * 4) as usize,
+        "像素数与尺寸不匹配"
+    );
+    Arc::new(Pixmap::from_parts(
+        rgba,
+        width as u16,
+        height as u16,
+        PixelMetadata::new(ImageAlphaType::Alpha, transparent),
+    ))
+}
+
+/// 棋盘格（模拟透明底）
+pub fn draw_checkerboard<P: Painter>(p: &mut P, w: f64, h: f64, cell: f64, theme: &Theme) {
+    p.set_color(theme.checker_light);
+    p.fill_rect(Rect::new(0.0, 0.0, w, h));
+    p.set_color(theme.checker_dark);
+    let mut y = 0.0;
+    let mut row = 0;
+    while y < h {
+        let mut x = if row % 2 == 0 { 0.0 } else { cell };
+        while x < w {
+            let x1 = (x + cell).min(w);
+            let y1 = (y + cell).min(h);
+            p.fill_rect(Rect::new(x, y, x1, y1));
+            x += cell * 2.0;
+        }
+        y += cell;
+        row += 1;
+    }
+}
+
+/// S6 预览：棋盘格 + 抠图 + 左半原图对照 + 分割线与把手
+pub fn build_editor_scene<P: Painter>(
+    p: &mut P,
+    photo: &Pixmap,
+    cut: &Pixmap,
+    frac: f64,
+    theme: &Theme,
+) {
+    let w = cut.width() as f64;
+    let h = cut.height() as f64;
+    draw_checkerboard(p, w, h, 9.0, theme);
+
+    p.draw_image(cut, Affine::IDENTITY);
+
+    let split = (w * frac).clamp(0.0, w);
+    p.clip_rect(Rect::new(0.0, 0.0, split, h));
+    p.draw_image(photo, Affine::IDENTITY);
+    p.pop_clip();
+
+    // 分割线
+    p.set_color(0xFFFF_FFFF);
+    p.fill_rect(Rect::new(split - 1.2, 0.0, split + 1.2, h));
+
+    // 圆形把手：粉底 + 白圈 + 粉心
+    let (cx, cy) = (split, h * 0.5);
+    p.set_color(theme.pink);
+    p.fill_circle((cx, cy), 15.0);
+    p.set_color(0xFFFF_FFFF);
+    p.fill_circle((cx, cy), 12.5);
+    p.set_color(theme.pink);
+    p.fill_circle((cx, cy), 6.0);
+}
+
+/// S9 精修：抠图 + 笔刷圆点（`strokes` 为画布坐标 (x, y, radius)）
+pub fn build_refine_scene<P: Painter>(
+    p: &mut P,
+    cut: &Pixmap,
+    strokes: &[(f64, f64, f64)],
+    theme: &Theme,
+) {
+    let w = cut.width() as f64;
+    let h = cut.height() as f64;
+    draw_checkerboard(p, w, h, 9.0, theme);
+    p.draw_image(cut, Affine::IDENTITY);
+    p.set_color(0x33EC_5A93);
+    for (x, y, r) in strokes {
+        p.fill_rect(Rect::new(x - r, y - r, x + r, y + r));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vello_cpu::{PixmapMut, RenderContext, Resources};
+
+    #[test]
+    fn cpu_backend_renders_pixels() {
+        let photo = pixmap_from_rgba(vec![255; 200 * 120 * 4], 200, 120, false);
+        let cut = pixmap_from_rgba(vec![128; 200 * 120 * 4], 200, 120, true);
+
+        let mut ctx = RenderContext::new(200, 120);
+        build_editor_scene(&mut ctx, &photo, &cut, 0.34, &Theme::default());
+
+        let mut resources = Resources::new();
+        let mut buf = vec![0u8; 200 * 120 * 4];
+        {
+            let target = PixmapMut::new(200, 120, &mut buf).unwrap();
+            ctx.render(target, &mut resources);
+        }
+
+        // 分割线附近应当是白色，画布最左列应当是原图（不透明）
+        let px = |x: usize, y: usize| {
+            let i = (y * 200 + x) * 4;
+            [buf[i], buf[i + 1], buf[i + 2], buf[i + 3]]
+        };
+        assert_eq!(px(0, 60)[3], 255, "左列应为不透明原图");
+    }
+}

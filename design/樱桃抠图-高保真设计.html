@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>樱桃抠图 CherryCut · Android 高保真设计稿</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&display=swap">
+<style>
+/* ===== 设计令牌 ===== */
+:root{
+  --pink:#FF7FA5; --pink-deep:#F2568A; --pink-soft:#FFC2D4; --pink-pale:#FFE4EE;
+  --bg:#FFF6F9; --card:#FFFFFF; --cream:#FFF9F3;
+  --mint:#8FDDBE; --mint-pale:#E2F7EE;
+  --lav:#B9A3F0; --lav-pale:#EFE9FC;
+  --butter:#FFD98E; --butter-pale:#FFF3DC;
+  --sky:#8FC7EE; --sky-pale:#E3F2FC;
+  --ink:#5C4451; --ink-2:#8A7280; --ink-3:#B9A5B0;
+  --line:#F6E3EB;
+  --shadow:0 8px 30px rgba(242,86,138,.10);
+  --shadow-lg:0 16px 46px rgba(242,86,138,.16);
+  --r:20px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  font-family:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  background:
+    radial-gradient(900px 500px at 8% -5%, #FFE1EC 0%, transparent 60%),
+    radial-gradient(800px 480px at 96% 4%, #EFE9FC 0%, transparent 55%),
+    radial-gradient(700px 500px at 50% 105%, #E2F7EE 0%, transparent 55%),
+    var(--bg);
+  color:var(--ink); line-height:1.65;
+}
+.wrap{max-width:1280px;margin:0 auto;padding:0 28px}
+a{color:var(--pink-deep);text-decoration:none}
+.ic{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ===== 顶部导航 ===== */
+.topnav{position:sticky;top:14px;z-index:50;margin:14px auto 0;max-width:1280px;padding:0 28px}
+.topnav .bar{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.88);backdrop-filter:blur(14px);
+  border:1px solid var(--line);border-radius:999px;padding:10px 18px;box-shadow:var(--shadow)}
+.logo{display:flex;align-items:center;gap:9px;font-weight:900;font-size:17px;color:var(--pink-deep);margin-right:10px}
+.logo .cherry{width:30px;height:30px;border-radius:10px;background:linear-gradient(135deg,#FF9EBB,#F2568A);
+  display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 4px 12px rgba(242,86,138,.35)}
+.topnav a.nl{font-size:13.5px;color:var(--ink-2);padding:7px 13px;border-radius:999px;font-weight:500;white-space:nowrap}
+.topnav a.nl:hover{background:var(--pink-pale);color:var(--pink-deep)}
+
+/* ===== Hero ===== */
+.hero{padding:64px 0 30px;text-align:center}
+.hero .badge{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);
+  color:var(--pink-deep);font-size:13px;font-weight:700;padding:7px 16px;border-radius:999px;box-shadow:var(--shadow)}
+.hero h1{font-size:44px;font-weight:900;margin:18px 0 10px;letter-spacing:1px}
+.hero h1 em{font-style:normal;background:linear-gradient(100deg,#F2568A,#B9A3F0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:var(--ink-2);max-width:760px;margin:0 auto;font-size:15.5px}
+.hero .tags{display:flex;gap:10px;justify-content:center;margin-top:20px;flex-wrap:wrap}
+.hero .tag{font-size:12.5px;font-weight:600;padding:6px 14px;border-radius:999px}
+.t-pink{background:var(--pink-pale);color:var(--pink-deep)}
+.t-mint{background:var(--mint-pale);color:#2E9E75}
+.t-lav{background:var(--lav-pale);color:#7A5FD0}
+.t-butter{background:var(--butter-pale);color:#C08A2D}
+.t-sky{background:var(--sky-pale);color:#3D85B8}
+
+/* ===== 区块 ===== */
+section{padding:44px 0 10px}
+.sec-head{display:flex;align-items:baseline;gap:14px;margin-bottom:8px}
+.sec-head .no{font-size:13px;font-weight:900;color:#fff;background:linear-gradient(135deg,#FF9EBB,#F2568A);
+  padding:4px 12px;border-radius:999px;letter-spacing:1px}
+.sec-head h2{font-size:27px;font-weight:900}
+.sec-sub{color:var(--ink-2);font-size:14px;margin-bottom:26px;max-width:900px}
+
+/* ===== 竞品卡片 ===== */
+.comp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.comp{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px;box-shadow:var(--shadow)}
+.comp h3{font-size:17px;font-weight:800;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.comp .cico{width:34px;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:15px}
+.comp .sub{font-size:12px;color:var(--ink-3);margin-bottom:12px}
+.comp ul{list-style:none;font-size:13px;color:var(--ink-2)}
+.comp li{padding:5px 0 5px 22px;position:relative}
+.comp li::before{content:"";position:absolute;left:2px;top:12px;width:8px;height:8px;border-radius:50%}
+.comp.good li::before{background:var(--mint)}
+.comp.warn li::before{background:var(--butter)}
+.comp.ours li::before{background:var(--pink)}
+.comp .take{margin-top:12px;font-size:12.5px;background:var(--cream);border:1px dashed var(--pink-soft);
+  border-radius:12px;padding:10px 12px;color:var(--ink)}
+.comp .take b{color:var(--pink-deep)}
+
+/* ===== 流程图 ===== */
+.flow-card{background:var(--card);border:1px solid var(--line);border-radius:26px;box-shadow:var(--shadow);padding:26px 20px;overflow-x:auto}
+.flow-card svg{min-width:1120px;width:100%;height:auto;display:block}
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:16px;font-size:12.5px;color:var(--ink-2)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.legend i{width:14px;height:14px;border-radius:5px;display:inline-block}
+
+/* ===== 手机 ===== */
+.stage-title{display:flex;align-items:center;gap:10px;margin:34px 0 6px}
+.stage-title .step{width:26px;height:26px;border-radius:9px;background:var(--pink-pale);color:var(--pink-deep);
+  font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center}
+.stage-title h3{font-size:19px;font-weight:800}
+.stage-desc{font-size:13px;color:var(--ink-2);margin:0 0 18px 36px}
+.phones{display:flex;gap:26px;flex-wrap:wrap}
+.pcol{display:flex;flex-direction:column;align-items:center;gap:12px}
+.pcap{font-size:13px;font-weight:700;color:var(--ink)}
+.pcap small{display:block;font-weight:400;color:var(--ink-3);font-size:11.5px;text-align:center;max-width:300px}
+.phone{width:300px;height:640px;background:#fff;border-radius:42px;padding:10px;
+  box-shadow:0 0 0 2px var(--pink-pale), var(--shadow-lg);position:relative}
+.screen{width:100%;height:100%;border-radius:33px;overflow:hidden;background:var(--bg);
+  display:flex;flex-direction:column;position:relative}
+.statusbar{height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;
+  font-size:11px;font-weight:700;color:var(--ink);flex:none}
+.statusbar .sicons{display:flex;gap:5px;align-items:center}
+.statusbar .sicons i{display:block;width:14px;height:9px;border-radius:2.5px;background:var(--ink-3)}
+.statusbar .sicons i.batt{width:19px;background:linear-gradient(90deg,var(--mint) 75%,#EADCE3 75%)}
+.notch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:86px;height:20px;
+  background:#fff;border-radius:0 0 14px 14px;z-index:5;display:flex;align-items:center;justify-content:center}
+.notch i{width:7px;height:7px;border-radius:50%;background:var(--pink-pale)}
+.appbar{height:46px;display:flex;align-items:center;gap:10px;padding:0 14px;flex:none}
+.appbar .t{font-size:15.5px;font-weight:800;flex:1;text-align:center}
+.iconbtn{width:32px;height:32px;border-radius:11px;background:#fff;border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center;color:var(--ink-2);box-shadow:0 2px 8px rgba(242,86,138,.06)}
+.iconbtn .ic{width:16px;height:16px}
+.body{flex:1;overflow:hidden;padding:0 14px;display:flex;flex-direction:column}
+.tabbar{height:60px;flex:none;background:#fff;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-around;padding:0 6px}
+.tab{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;color:var(--ink-3);font-weight:600}
+.tab.on{color:var(--pink-deep)}
+.tab .ic{width:20px;height:20px}
+.homebar{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);width:100px;height:4px;border-radius:99px;background:var(--pink-soft);z-index:6}
+
+.btn{border:none;border-radius:16px;font-family:inherit;font-weight:800;cursor:default;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn-primary{background:linear-gradient(120deg,#FF9EBB,#F2568A);color:#fff;box-shadow:0 8px 18px rgba(242,86,138,.32)}
+.btn-soft{background:#fff;color:var(--pink-deep);border:1.5px solid var(--pink-soft)}
+.btn-mint{background:linear-gradient(120deg,#A9E8CF,#5CC9A0);color:#fff;box-shadow:0 8px 18px rgba(92,201,160,.3)}
+.btn-lg{height:48px;font-size:15px;width:100%}
+.btn-md{height:40px;font-size:13px;padding:0 18px}
+.btn-sm{height:32px;font-size:12px;padding:0 14px;border-radius:12px}
+
+.cardlet{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 3px 12px rgba(242,86,138,.05)}
+.chip{font-size:11px;font-weight:700;padding:5px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);color:var(--ink-2);white-space:nowrap}
+.chip.on{background:var(--pink-pale);border-color:var(--pink-soft);color:var(--pink-deep)}
+.checker{background-image:
+  linear-gradient(45deg,#EFE7EC 25%,transparent 25%,transparent 75%,#EFE7EC 75%),
+  linear-gradient(45deg,#EFE7EC 25%,transparent 25%,transparent 75%,#EFE7EC 75%);
+  background-color:#FBF7FA;background-size:18px 18px;background-position:0 0,9px 9px}
+.slider{height:6px;border-radius:99px;background:var(--pink-pale);position:relative;margin:10px 4px}
+.slider .fill{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:linear-gradient(90deg,#FF9EBB,#F2568A)}
+.slider .knob{position:absolute;top:50%;transform:translate(-50%,-50%);width:18px;height:18px;border-radius:50%;
+  background:#fff;border:3px solid var(--pink);box-shadow:0 2px 8px rgba(242,86,138,.35)}
+.rowlab{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink-2);font-weight:600}
+.rowlab b{color:var(--pink-deep)}
+.swatches{display:flex;gap:8px;flex-wrap:wrap}
+.sw{width:34px;height:34px;border-radius:12px;border:2.5px solid #fff;box-shadow:0 2px 8px rgba(92,68,81,.12)}
+.sw.on{outline:2.5px solid var(--pink);outline-offset:2px}
+.seg{display:flex;background:#fff;border:1px solid var(--line);border-radius:13px;padding:3px;gap:3px}
+.seg span{flex:1;text-align:center;font-size:11.5px;font-weight:700;color:var(--ink-3);padding:7px 0;border-radius:10px}
+.seg span.on{background:var(--pink-pale);color:var(--pink-deep)}
+
+/* ===== 设计系统 ===== */
+.ds-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:18px}
+.ds-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:24px;box-shadow:var(--shadow)}
+.ds-card h3{font-size:16px;font-weight:800;margin-bottom:14px}
+.tokens{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.token{text-align:center;font-size:11px;color:var(--ink-2)}
+.token .ball{height:56px;border-radius:16px;margin-bottom:7px;box-shadow:inset 0 0 0 1px rgba(92,68,81,.05)}
+.token b{display:block;color:var(--ink);font-size:12px}
+.type-demo div{border-bottom:1px dashed var(--line);padding:9px 0;display:flex;align-items:baseline;justify-content:space-between}
+.type-demo small{color:var(--ink-3);font-size:11px}
+.icongrid{display:grid;grid-template-columns:repeat(8,1fr);gap:10px}
+.icongrid .cell{aspect-ratio:1;border-radius:14px;background:var(--cream);border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center;color:var(--pink-deep)}
+.icongrid .ic{width:22px;height:22px}
+
+/* ===== 路线图 ===== */
+.road-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.road{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px;box-shadow:var(--shadow);position:relative}
+.road .ph{position:absolute;top:18px;right:18px;font-size:11px;font-weight:800;padding:4px 11px;border-radius:999px}
+.road .rico{width:42px;height:42px;border-radius:14px;display:flex;align-items:center;justify-content:center;margin-bottom:12px}
+.road .rico .ic{width:22px;height:22px}
+.road h4{font-size:15.5px;font-weight:800;margin-bottom:5px}
+.road p{font-size:12.5px;color:var(--ink-2)}
+
+footer{margin-top:60px;padding:30px 0 44px;text-align:center;color:var(--ink-3);font-size:12.5px}
+footer b{color:var(--pink-deep)}
+
+@media (max-width:1080px){
+  .comp-grid,.road-grid{grid-template-columns:1fr 1fr}
+  .ds-grid{grid-template-columns:1fr}
+  .topnav a.nl{display:none}
+}
+@media (max-width:720px){
+  .comp-grid,.road-grid{grid-template-columns:1fr}
+  .hero h1{font-size:32px}
+}
+</style>
+</head>
+<body>
+
+<!-- ===== SVG 图标库 ===== -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-scissors" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.6 7.8 20 19M8.6 16.2 20 5"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m5 18 5-5 3 3 3.5-3.5L21 17"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/><path d="m3 17.5 9 5 9-5" opacity=".45"/></symbol>
+    <symbol id="i-brush" viewBox="0 0 24 24"><path d="M14 4.5 19.5 10 9.5 20H4v-5.5L14 4.5Z"/><path d="m12.5 6.5 5 5"/></symbol>
+    <symbol id="i-eraser" viewBox="0 0 24 24"><path d="m7 20 -3.5-3.5a2 2 0 0 1 0-2.8L13 4.2a2 2 0 0 1 2.8 0L20.5 9a2 2 0 0 1 0 2.8L12.5 20H7Z"/><path d="m9.5 8.5 6.5 6.5M7 20h13"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4.5-4.5M12 15 7.5 10.5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="m8.4 10.7 6.8-4M8.4 13.3l6.8 4"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.9 1.9M16.6 16.6l1.9 1.9M18.5 5.5l-1.9 1.9M7.4 16.6l-1.9 1.9"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3.5 10.5 8.5-7 8.5 7"/><path d="M5.5 9v10a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V9"/><path d="M10 20.5v-6h4v6"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2l1.4-2h5.8l1.4 2h1.2A2.5 2.5 0 0 1 20 8.5v9A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5v-9Z"/><circle cx="12" cy="13" r="3.4"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5 13.8 9l5.7 1.8-5.7 1.8L12 18.3l-1.8-5.7L4.5 10.8 10.2 9 12 3.5Z"/><path d="M19 16.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z" opacity=".55"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2.2-.9 2.2-2 0-1-.7-1.5-.7-2.4 0-1.1.9-2 2-2H18a4 4 0 0 0 4-4c0-4.2-4.5-7.6-10-7.6Z"/><circle cx="7.6" cy="10.5" r="1.2"/><circle cx="12" cy="7.6" r="1.2"/><circle cx="16.4" cy="10.5" r="1.2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5L19.5 7"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5 8 12l6.5 7"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7A2.5 2.5 0 0 1 6 4.5h4l2 2.5h6A2.5 2.5 0 0 1 20.5 9.5v8A2.5 2.5 0 0 1 18 20H6a2.5 2.5 0 0 1-2.5-2.5V7Z"/></symbol>
+    <symbol id="i-wand" viewBox="0 0 24 24"><path d="m5 19 10-10M13.5 4.5l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9.9-2.6Z"/><path d="M19 12l.6 1.7L21.3 14l-1.7.6L19 16.3l-.6-1.7-1.7-.6 1.7-.6L19 12Z" opacity=".55"/></symbol>
+    <symbol id="i-compare" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M12 4.5v15"/><path d="M8 10.5 6 12l2 1.5M16 10.5l2 1.5-2 1.5"/></symbol>
+    <symbol id="i-crop" viewBox="0 0 24 24"><path d="M7 3v14a2 2 0 0 0 2 2h12"/><path d="M3 7h14a2 2 0 0 1 2 2v12"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 5.8v5.4c0 4.6 3 7.8 7 9.8 4-2 7-5.2 7-9.8V5.8L12 3Z"/><path d="m8.8 11.8 2.3 2.3 4.1-4.6"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.5 5 13.5h5.5L11 21.5l8-11h-5.5L13 2.5Z"/></symbol>
+    <symbol id="i-batch" viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="13" rx="3"/><path d="M8 4.5h9.5A3 3 0 0 1 20.5 7.5V17"/><path d="m6.5 13.5 2.5 2.5 4-4.5"/></symbol>
+    <symbol id="i-id" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.6-1.6 1.7-2.3 3-2.3s2.4.7 3 2.3M15 9.5h4M15 13h4"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 6.5h15M9 6.5V4.8A1.3 1.3 0 0 1 10.3 3.5h3.4A1.3 1.3 0 0 1 15 4.8v1.7M6.5 6.5l.8 12a2 2 0 0 0 2 1.9h5.4a2 2 0 0 0 2-1.9l.8-12"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 5 4 9l4 4"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="m16 5 4 4-4 4"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.5S3.5 15 3.5 8.9A4.6 4.6 0 0 1 12 6.4a4.6 4.6 0 0 1 8.5 2.5c0 6.1-8.5 11.6-8.5 11.6Z"/></symbol>
+    <symbol id="i-sticker" viewBox="0 0 24 24"><path d="M4 8a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v4l-8 8H8a4 4 0 0 1-4-4V8Z"/><path d="M12 20v-4a4 4 0 0 1 4-4h4"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="15" cy="10" r=".9" fill="currentColor"/><path d="M9.5 13.5c.8.9 2 1.4 3 .9"/></symbol>
+  </defs>
+</svg>
+
+<nav class="topnav"><div class="bar">
+  <span class="logo"><span class="cherry"><svg class="ic" style="width:17px;height:17px"><use href="#i-scissors"/></svg></span>樱桃抠图 CherryCut</span>
+  <a class="nl" href="#comp">竞品参考</a>
+  <a class="nl" href="#flow">完整流程图</a>
+  <a class="nl" href="#screens">高保真界面</a>
+  <a class="nl" href="#ds">设计系统</a>
+  <a class="nl" href="#road">扩展路线</a>
+</div></nav>
+
+<div class="wrap">
+
+<!-- ===== Hero ===== -->
+<header class="hero">
+  <span class="badge"><svg class="ic" style="width:15px;height:15px"><use href="#i-sparkle"/></svg>Android · 高保真设计稿 v1.0 · 基于 change-bg Rust 引擎</span>
+  <h1>樱桃抠图 <em>CherryCut</em></h1>
+  <p>一款<b>完全本地运行</b>的 AI 抠图与换背景 App：一键移除背景、马卡龙纯色 / 图片换底、发丝级精修与批量处理。所有推理在手机端完成，<b>不上传照片、无需注册</b>。本稿覆盖完整用户流程、13 个高保真界面、设计系统与可扩展功能路线。</p>
+  <div class="tags">
+    <span class="tag t-pink">🍓 草莓粉主色</span>
+    <span class="tag t-mint">本地推理 · 隐私优先</span>
+    <span class="tag t-lav">BiRefNet / U2Netp 双档模型</span>
+    <span class="tag t-butter">Material 3 · 浅色马卡龙</span>
+    <span class="tag t-sky">可扩展：证件照 / AI 背景 / 贴纸</span>
+  </div>
+</header>
+
+<!-- ===== 01 竞品参考 ===== -->
+<section id="comp">
+  <div class="sec-head"><span class="no">01</span><h2>竞品参考与设计策略</h2></div>
+  <p class="sec-sub">参考 PhotoRoom 与 remove.bg 两款头部产品的核心交互，吸收其「零点击自动抠图 + 画笔精修 + 前后对比」的成熟范式，同时以「完全本地、免费无账号、马卡龙浅色」形成差异化。</p>
+  <div class="comp-grid">
+    <div class="comp good">
+      <h3><span class="cico" style="background:linear-gradient(135deg,#7C6CF0,#5A48E0)">P</span>PhotoRoom</h3>
+      <div class="sub">电商 / 创作者向 · 模板与批量见长</div>
+      <ul>
+        <li>选图后「零点击」自动移除背景，直达编辑器</li>
+        <li>编辑器分层：背景 / 阴影 / 文字 / 贴纸 / 尺寸</li>
+        <li>Edit Cutout：Erase / Restore 辅助画笔修边</li>
+        <li>Batch Mode 批量抠图（Pro 付费）</li>
+        <li>品牌色卡（Brand Kit）沉淀常用背景色</li>
+      </ul>
+      <div class="take"><b>借鉴：</b>自动抠图直达结果、底部功能分层、色卡收藏、批量入口。<b>规避：</b>深色编辑器界面与付费墙。</div>
+    </div>
+    <div class="comp good">
+      <h3><span class="cico" style="background:linear-gradient(135deg,#57B8E8,#2E86C0)">r</span>remove.bg</h3>
+      <div class="sub">极简工具向 · 5 秒自动出图</div>
+      <ul>
+        <li>上传即自动抠图，全程无需任何点击</li>
+        <li>Erase / Restore + Brush Size + Magic Brush</li>
+        <li>背景页签：Photo / Color 快速换底</li>
+        <li>前后对比查看，一键下载</li>
+        <li>免费版限低分辨率，高清需积分</li>
+      </ul>
+      <div class="take"><b>借鉴：</b>处理进度可视化、擦除/恢复双画笔 + 笔刷大小、结果页一键导出。<b>规避：</b>云端上传与积分制。</div>
+    </div>
+    <div class="comp ours">
+      <h3><span class="cico" style="background:linear-gradient(135deg,#FF9EBB,#F2568A)">🍒</span>樱桃抠图（本方案）</h3>
+      <div class="sub">本地隐私向 · 免费全功能</div>
+      <ul>
+        <li>同样零点击自动抠图，但<b>全程离线</b>本地推理</li>
+        <li>快速档 U2Netp（4.4MB，秒级）/ 高清档 BiRefNet</li>
+        <li>继承 PC 端已验证的分区去污算法，无白边色晕</li>
+        <li>马卡龙色卡 + 图片换底 + 透明底 PNG</li>
+        <li>免费、无账号、无水印、原分辨率导出</li>
+      </ul>
+      <div class="take"><b>差异化主张：</b>「照片不出手机」的隐私承诺 + 少女系浅色视觉 + 完整免费，切中反感订阅制与隐私顾虑的用户。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 02 完整流程图 ===== -->
+<section id="flow">
+  <div class="sec-head"><span class="no">02</span><h2>完整用户流程图</h2></div>
+  <p class="sec-sub">主流程（粉色）：选图 → 本地 AI 抠图 → 结果编辑 → 导出分享；支线（薄荷绿）：批量处理；支撑（薰衣草紫）：模型管理与设置。虚线为规划中的扩展能力。</p>
+  <div class="flow-card">
+  <svg viewBox="0 0 1240 620" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans SC,PingFang SC,sans-serif">
+    <defs>
+      <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#F2568A"/>
+      </marker>
+      <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#5CC9A0"/>
+      </marker>
+      <marker id="ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#9F86E8"/>
+      </marker>
+    </defs>
+    <!-- 泳道底 -->
+    <rect x="10" y="60" width="1220" height="190" rx="18" fill="#FFF0F6"/>
+    <rect x="10" y="270" width="1220" height="150" rx="18" fill="#EFFAF4"/>
+    <rect x="10" y="440" width="1220" height="160" rx="18" fill="#F4F0FD"/>
+    <text x="30" y="88" font-size="13" font-weight="800" fill="#F2568A">主流程 · 单张编辑</text>
+    <text x="30" y="298" font-size="13" font-weight="800" fill="#2E9E75">支线 · 批量处理</text>
+    <text x="30" y="468" font-size="13" font-weight="800" fill="#7A5FD0">支撑 · 模型 / 设置 / 扩展</text>
+
+    <!-- 主流程节点 -->
+    <g font-size="13" font-weight="700" fill="#5C4451" text-anchor="middle">
+      <rect x="40" y="120" width="120" height="66" rx="16" fill="#fff" stroke="#FFC2D4" stroke-width="2"/>
+      <text x="100" y="148">启动 App</text><text x="100" y="168" font-size="11" font-weight="400" fill="#8A7280">首次→隐私引导</text>
+
+      <rect x="205" y="120" width="120" height="66" rx="16" fill="#fff" stroke="#FFC2D4" stroke-width="2"/>
+      <text x="265" y="148">首页</text><text x="265" y="168" font-size="11" font-weight="400" fill="#8A7280">抠图/换底/批量</text>
+
+      <rect x="370" y="120" width="120" height="66" rx="16" fill="#fff" stroke="#FFC2D4" stroke-width="2"/>
+      <text x="430" y="148">选择图片</text><text x="430" y="168" font-size="11" font-weight="400" fill="#8A7280">相册 / 拍照</text>
+
+      <rect x="535" y="120" width="130" height="66" rx="16" fill="#fff" stroke="#FFC2D4" stroke-width="2"/>
+      <text x="600" y="143">本地 AI 抠图</text><text x="600" y="161" font-size="11" font-weight="400" fill="#8A7280">快速档 / 高清档</text>
+      <text x="600" y="177" font-size="11" font-weight="400" fill="#8A7280">进度可取消</text>
+
+      <rect x="710" y="120" width="130" height="66" rx="16" fill="#fff" stroke="#FFC2D4" stroke-width="2"/>
+      <text x="775" y="143">结果编辑器</text><text x="775" y="161" font-size="11" font-weight="400" fill="#8A7280">前后对比滑块</text>
+      <text x="775" y="177" font-size="11" font-weight="400" fill="#8A7280">换底 / 精修 / 裁剪</text>
+
+      <rect x="885" y="120" width="120" height="66" rx="16" fill="#fff" stroke="#FFC2D4" stroke-width="2"/>
+      <text x="945" y="148">导出设置</text><text x="945" y="168" font-size="11" font-weight="400" fill="#8A7280">PNG/JPG · 尺寸</text>
+
+      <rect x="1050" y="120" width="140" height="66" rx="33" fill="url(#gdone)" stroke="none"/>
+      <text x="1120" y="148" fill="#fff">保存 / 分享</text><text x="1120" y="168" font-size="11" font-weight="400" fill="#FFE4EE">相册 · 社交 App</text>
+    </g>
+    <linearGradient id="gdone" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FF9EBB"/><stop offset="1" stop-color="#F2568A"/>
+    </linearGradient>
+    <g stroke="#F2568A" stroke-width="2.2" fill="none" marker-end="url(#ar)">
+      <path d="M160 153 H198"/><path d="M325 153 H363"/><path d="M490 153 H528"/>
+      <path d="M665 153 H703"/><path d="M840 153 H878"/><path d="M1005 153 H1043"/>
+    </g>
+    <!-- 编辑器回路 -->
+    <path d="M775 186 v34 h-175 v-28" stroke="#F2568A" stroke-width="1.8" fill="none" stroke-dasharray="5 4" marker-end="url(#ar)"/>
+    <text x="688" y="238" font-size="11" fill="#B9748F" text-anchor="middle">换模型重抠 / 撤销重做</text>
+
+    <!-- 批量支线 -->
+    <g font-size="13" font-weight="700" fill="#5C4451" text-anchor="middle">
+      <rect x="205" y="315" width="130" height="62" rx="16" fill="#fff" stroke="#A9E8CF" stroke-width="2"/>
+      <text x="270" y="341">多选图片</text><text x="270" y="359" font-size="11" font-weight="400" fill="#8A7280">最多 50 张</text>
+      <rect x="400" y="315" width="140" height="62" rx="16" fill="#fff" stroke="#A9E8CF" stroke-width="2"/>
+      <text x="470" y="341">统一背景设置</text><text x="470" y="359" font-size="11" font-weight="400" fill="#8A7280">透明 / 纯色 / 图片</text>
+      <rect x="605" y="315" width="140" height="62" rx="16" fill="#fff" stroke="#A9E8CF" stroke-width="2"/>
+      <text x="675" y="341">队列逐张处理</text><text x="675" y="359" font-size="11" font-weight="400" fill="#8A7280">可暂停 · 失败重试</text>
+      <rect x="810" y="315" width="140" height="62" rx="16" fill="#fff" stroke="#A9E8CF" stroke-width="2"/>
+      <text x="880" y="341">批量导出</text><text x="880" y="359" font-size="11" font-weight="400" fill="#8A7280">ZIP / 相册图集</text>
+    </g>
+    <g stroke="#5CC9A0" stroke-width="2.2" fill="none" marker-end="url(#ag)">
+      <path d="M265 186 v60 q0 20 20 20 h-83 q-32 0 -32 24 v18" opacity="0"/>
+      <path d="M265 186 V308"/><path d="M335 346 H393"/><path d="M540 346 H598"/><path d="M745 346 H803"/>
+      <path d="M950 346 h95 q22 0 22 -22 V192" />
+    </g>
+    <text x="288" y="300" font-size="11" fill="#5FA98B">首页「批量」入口</text>
+
+    <!-- 支撑层 -->
+    <g font-size="13" font-weight="700" fill="#5C4451" text-anchor="middle">
+      <rect x="205" y="492" width="150" height="66" rx="16" fill="#fff" stroke="#D4C6F5" stroke-width="2"/>
+      <text x="280" y="518">模型管理</text><text x="280" y="538" font-size="11" font-weight="400" fill="#8A7280">下载 / 删除 / 默认档</text>
+      <rect x="420" y="492" width="150" height="66" rx="16" fill="#fff" stroke="#D4C6F5" stroke-width="2"/>
+      <text x="495" y="518">设置</text><text x="495" y="538" font-size="11" font-weight="400" fill="#8A7280">主题 · 语言 · 隐私说明</text>
+      <rect x="635" y="492" width="170" height="66" rx="16" fill="#fff" stroke="#D4C6F5" stroke-width="2" stroke-dasharray="6 4"/>
+      <text x="720" y="518">AI 场景背景（规划）</text><text x="720" y="538" font-size="11" font-weight="400" fill="#8A7280">端侧生成 / 素材库</text>
+      <rect x="870" y="492" width="160" height="66" rx="16" fill="#fff" stroke="#D4C6F5" stroke-width="2" stroke-dasharray="6 4"/>
+      <text x="950" y="518">证件照（规划）</text><text x="950" y="538" font-size="11" font-weight="400" fill="#8A7280">规格模板 + 换底色</text>
+    </g>
+    <g stroke="#9F86E8" stroke-width="2" fill="none" marker-end="url(#ap)">
+      <path d="M280 492 V420 q0 -16 -16 -16 H120 q-20 0 -20 -20 V192"/>
+      <path d="M600 186 V210 q0 14 -14 14 H300 q-20 0 -20 20 V486" stroke-dasharray="5 4"/>
+      <path d="M720 492 V430 q0 -14 -14 -14 H790 q-15 0 -15 -15 V192" stroke-dasharray="6 4"/>
+      <path d="M945 186 V210 q0 14 14 14 h6 q15 0 15 15 V486" stroke-dasharray="6 4" opacity=".7"/>
+    </g>
+    <text x="118" y="440" font-size="11" fill="#8F7BC8" text-anchor="start">首次启动自动下载快速档</text>
+    <text x="330" y="452" font-size="11" fill="#8F7BC8">处理页可切换/下载高清档</text>
+  </svg>
+  <div class="legend">
+    <span><i style="background:#FFC2D4"></i>主流程节点</span>
+    <span><i style="background:#A9E8CF"></i>批量支线</span>
+    <span><i style="background:#D4C6F5"></i>支撑模块</span>
+    <span><i style="background:#fff;border:2px dashed #D4C6F5"></i>规划扩展（v2+）</span>
+    <span><i style="background:linear-gradient(135deg,#FF9EBB,#F2568A)"></i>流程终点</span>
+  </div>
+  </div>
+</section>
+
+<!-- ===== 03 高保真界面 ===== -->
+<section id="screens">
+  <div class="sec-head"><span class="no">03</span><h2>高保真界面（13 屏）</h2></div>
+  <p class="sec-sub">360×780 dp 基准（稿内 300×640 等比）。示例照片为 change-bg 引擎的真实抠图输出，非贴图占位。全部浅色马卡龙配色，无深色块。</p>
+
+  <!-- 阶段 A：启动与引导 -->
+  <div class="stage-title"><span class="step">A</span><h3>启动与引导</h3></div>
+  <p class="stage-desc">首次启动强调「照片不出手机」的隐私承诺，并后台预下载 4.4MB 快速档模型，无需注册即可使用。</p>
+  <div class="phones">
+
+    <!-- S1 启动页 -->
+    <div class="pcol"><div class="phone"><div class="notch"><i></i></div><div class="screen" style="background:linear-gradient(165deg,#FFE9F1 0%,#FFF6F9 45%,#EFE9FC 100%)">
+      <div class="statusbar"><span>9:41</span><span class="sicons"><i></i><i></i><i class="batt"></i></span></div>
+      <div class="body" style="align-items:center;justify-content:center;text-align:center;gap:0">
+        <div style="width:96px;height:96px;border-radius:30px;background:linear-gradient(135deg,#FF9EBB,#F2568A);display:flex;align-items:center;justify-content:center;box-shadow:0 18px 40px rgba(242,86,138,.35);margin-bottom:20px">
+          <svg class="ic" style="width:46px;height:46px;color:#fff;stroke-width:1.6"><use href="#i-scissors"/></svg>
+        </div>
+        <div style="font-size:26px;font-weight:900;letter-spacing:2px">樱桃抠图</div>
+        <div style="font-size:12px;color:var(--ink-3);letter-spacing:4px;margin-top:4px">CHERRYCUT</div>
+        <div style="margin-top:26px;font-size:13px;color:var(--ink-2);background:#fff;border:1px solid var(--line);padding:8px 18px;border-radius:999px;box-shadow:var(--shadow)">🍓 照片不出手机 · 本地 AI 抠图</div>
+        <div style="margin-top:44px;width:150px">
+          <div class="slider"><div class="fill" style="width:62%"></div></div>
+          <div style="font-size:11px;color:var(--ink-3);margin-top:8px">正在准备快速模型 · 62%</div>
+        </div>
+      </div>
+      <div class="homebar"></div>
+    </div></div><div class="pcap">S1 启动页<small>品牌亮相 + 快速模型静默预下载</small></div></div>
+
+    <!-- S2 隐私引导 -->
+    <div class="pcol"><div class="phone"><div class="notch"><i></i></div><div class="screen">
+      <div class="statusbar"><span>9:41</span><span class="sicons"><i></i><i></i><i class="batt"></i></span></div>
+      <div class="body" style="padding-top:8px">
+        <div style="text-align:right"><span class="chip">跳过</span></div>
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">
+          <div style="width:120px;height:120px;border-radius:40px;background:var(--mint-pale);display:flex;align-items:center;justify-content:center;margin-bottom:22px">
+            <svg class="ic" style="width:56px;height:56px;color:#3DBB8C;stroke-width:1.5"><use href="#i-shield"/></svg>
+          </div>
+          <div style="font-size:20px;font-weight:900">你的照片，只属于你</div>
+          <p style="font-size:13px;color:var(--ink-2);margin-top:10px;padding:0 12px">抠图全程在手机本地完成，<b style="color:#2E9E75">不联网上传、无需注册</b>。卸载即带走全部数据。</p>
+          <div style="display:flex;gap:8px;margin-top:18px">
+            <span class="chip" style="background:var(--mint-pale);color:#2E9E75;border-color:#CBEDDE">✓ 无账号</span>
+            <span class="chip" style="background:var(--mint-pale);color:#2E9E75;border-color:#CBEDDE">✓ 无水印</span>
+            <span class="chip" style="background:var(--mint-pale);color:#2E9E75;border-color:#CBEDDE">✓ 免费</span>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:center;gap:6px;margin-bottom:16px">
+          <i style="width:18px;height:6px;border-radius:99px;background:var(--pink)"></i>
+          <i style="width:6px;height:6px;border-radius:99px;background:var(--pink-pale)"></i>
+          <i style="width:6px;height:6px;border-radius:99px;background:var(--pink-pale)"></i>
+        </div>
+        <button class="btn btn-primary btn-lg" style="margin-bottom:18px">开始使用 <svg class="ic" style="width:16px;height:16px;color:#fff"><use href="#i-sparkle"/></svg></button>
+      </div>
+      <div class="homebar"></div>
+    </div></div><div class="pcap">S2 隐私引导（1/3）<small>本地处理承诺，后续两页介绍双档模型与画笔精修</small></div></div>
+
+    <!-- S3 首页 -->
+    <div class="pcol"><div class="phone"><div class="notch"><i></i></div><div class="screen">
+      <div class="statusbar"><span>9:41</span><span class="sicons"><i></i><i></i><i class="batt"></i></span></div>
+      <div class="appbar">
+        <span class="logo" style="font-size:16px;margin:0"><span class="cherry" style="width:26px;height:26px;border-radius:9px"><svg class="ic" style="width:14px;height:14px"><use href="#i-scissors"/></svg></span>樱桃抠图</span>
+        <span style="flex:1"></span>
+        <span class="iconbtn"><svg class="ic"><use href="#i-settings"/></svg></span>
+      </div>
+      <div class="body" style="gap:12px">
+        <div class="cardlet" style="padding:16px;background:linear-gradient(120deg,#FFE4EE,#FFF6F9);border-color:var(--pink-soft)">
+          <div style="font-size:16px;font-weight:900">一键移除背景 ✨</div>
+          <div style="font-size:11.5px;color:var(--ink-2);margin:4px 0 12px">选择照片，AI 自动抠出发丝级边缘</div>
+          <div style="display:flex;gap:10px">
+            <button class="btn btn-primary btn-md" style="flex:1"><svg class="ic" style="width:15px;height:15px;color:#fff"><use href="#i-image"/></svg>相册选图</button>
+            <button class="btn btn-soft btn-md" style="flex:1"><svg class="ic" style="width:15px;height:15px"><use href="#i-camera"/></svg>拍照</button>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px">
+          <div class="cardlet" style="flex:1;padding:13px;text-align:center">
+            <div style="width:36px;height:36px;border-radius:12px;background:var(--lav-pale);color:#7A5FD0;display:flex;align-items:center;justify-content:center;margin:0 auto 7px"><svg class="ic" style="width:18px;height:18px"><use href="#i-palette"/></svg></div>
+            <div style="font-size:12px;font-weight:800">换个背景</div>
+            <div style="font-size:10px;color:var(--ink-3)">纯色 · 图片</div>
+          </div>
+          <div class="cardlet" style="flex:1;padding:13px;text-align:center">
+            <div style="width:36px;height:36px;border-radius:12px;background:var(--mint-pale);color:#2E9E75;display:flex;align-items:center;justify-content:center;margin:0 auto 7px"><svg class="ic" style="width:18px;height:18px"><use href="#i-batch"/></svg></div>
+            <div style="font-size:12px;font-weight:800">批量处理</div>
+            <div style="font-size:10px;color:var(--ink-3)">最多 50 张</div>
+          </div>
+          <div class="cardlet" style="flex:1;padding:13px;text-align:center;opacity:.75">
+            <div style="width:36px;height:36px;border-radius:12px;background:var(--butter-pale);color:#C08A2D;display:flex;align-items:center;justify-content:center;margin:0 auto 7px"><svg class="ic" style="width:18px;height:18px"><use href="#i-id"/></svg></div>
+            <div style="font-size:12px;font-weight:800">证件照</div>
+            <div style="font-size:10px;color:var(--ink-3)">即将上线</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:2px">
+          <span style="font-size:13px;font-weight:800">最近作品</span>
+          <span style="font-size:11px;color:var(--pink-deep);font-weight:700">全部 ›</span>
+        </div>
+        <div style="display:flex;gap:9px">
+          <div class="checker" style="flex:1;aspect-ratio:.8;border-radius:14px;overflow:hidden;border:1px solid var(--line)"><img src="assets/cut_portrait.png" style="width:100%;height:100%;object-fit:cover"></div>
+          <div style="flex:1;aspect-ratio:.8;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:linear-gradient(160deg,#CFE9F8,#F7E9D8)"><img src="assets/cut_hard.png" style="width:100%;height:100%;object-fit:cover"></div>
+          <div class="cardlet" style="flex:1;aspect-ratio:.8;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--ink-3);gap:5px;border-style:dashed">
+            <svg class="ic" style="width:20px;height:20px"><use href="#i-plus"/></svg><span style="font-size:10px">新建</span>
+          </div>
+        </div>
+        <div class="cardlet" style="padding:10px 13px;display:flex;align-items:center;gap:10px;background:var(--mint-pale);border-color:#CBEDDE">
+          <svg class="ic" style="width:17px;height:17px;color:#2E9E75"><use href="#i-shield"/></svg>
+          <span style="font-size:11px;color:#2E7D5F;font-weight:600">本地模式已开启 · 照片不会离开手机</span>
+        </div>
+      </div>
+      <div class="tabbar">
+        <span class="tab on"><svg class="ic"><use href="#i-home"/></svg>首页</span>
+        <span class="tab"><svg class="ic"><use href="#i-folder"/></svg>作品</span>
+        <span class="tab"><svg class="ic"><use href="#i-settings"/></svg>设置</span>
+      </div>
+      <div class="homebar"></div>
+    </div></div><div class="pcap">S3 首页<small>三大入口 + 最近作品 + 隐私状态条</small></div></div>
+  </div>
+
+  <!-- 阶段 B：选图与处理 -->
+  <div class="stage-title"><span class="step">B</span><h3>选图与 AI 处理</h3></div>
+  <p class="stage-desc">相册网格支持长按多选进入批量；处理页可视化进度并允许切换快速 / 高清双档模型（对应 U2Netp / BiRefNet）。</p>
+  <div class="phones">
+
+    <!-- S4 相册选择 -->
+    <div class="pcol"><div class="phone"><div class="notch"><i></i></div><div class="screen">
+      <div class="statusbar"><span>9:41</span><span class="sicons"><i></i><i></i><i class="batt"></i></span></div>
+      <div class="appbar">
+        <span class="iconbtn"><svg class="ic"><use href="#i-back"/></svg></span>
+        <span class="t">选择照片</span>
+        <span class="chip on">多选</span>
+      </div>
+      <div class="body" style="gap:10px">
+        <div style="display:flex;gap:8px;overflow:hidden">
+          <span class="chip on">全部</span><span class="chip">人像</span><span class="chip">商品</span><span class="chip">截图</span><span class="chip">相机</span>
+        </div>
+        <div style="font-size:11px;color:var(--ink-3);font-weight:700">今天</div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
+          <div style="position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden"><img src="assets/portrait.jpg" style="width:100%;height:100%;object-fit:cover"><span style="position:absolute;top:5px;right:5px;width:18px;height:18px;border-radius:50%;background:var(--pink);color:#fff;display:flex;align-items:center;justify-content:center"><svg class="ic" style="width:11px;height:11px;stroke-width:3"><use href="#i-check"/></svg></span></div>
+          <div style="position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden"><img src="assets/clean.jpg" style="width:100%;height:100%;object-fit:cover"><span style="position:absolute;top:5px;right:5px;width:18px;height:18px;border-radius:50%;background:#fff;border:1.5px solid var(--pink-soft)"></span></div>
+          <div style="aspect-ratio:1;border-radius:12px;background:linear-gradient(140deg,#FFE5A0,#FFC2D4)"></div>
+          <div style="aspect-ratio:1;border-radius:12px;background:linear-gradient(140deg,#B8E6D9,#A9D9F5)"></div>
+          <div style="aspect-ratio:1;border-radius:12px;overflow:hidden"><img src="assets/beach.jpg" style="width:100%;height:100%;object-fit:cover"></div>
+          <div style="aspect-ratio:1;border-radius:12px;background:linear-gradient(140deg,#C9B6F5,#FFC2D4)"></div>
+        </div>
+        <div style="font-size:11px;color:var(--ink-3);font-weight:700">昨天</div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
+          <div style="aspect-ratio:1;border-radius:12px;background:linear-gradient(140deg,#FFD9E6,#FFF3DC)"></div>
+          <div style="aspect-ratio:1;border-radius:12px;background:linear-gradient(140deg,#E3F2FC,#EFE9FC)"></div>
+          <div style="aspect-ratio:1;border-radius:12px;background:linear-gradient(140deg,#E2F7EE,#FFF3DC)"></div>
+        </div>
+        <div style="flex:1"></div>
+        <div class="cardlet" style="padding:10px 13px;display:flex;align-items:center;gap:10px;margin-bottom:12px">
+          <span style="font-size:12px;font-weight:700;flex:1">已选 <b style="color:var(--pink-deep)">1</b> 张</span>
+          <button class="btn btn-primary btn-sm">抠图 <svg class="ic" style="width:13px;height:13px;color:#fff"><use href="#i-scissors"/></svg></button>
+        </div>
+      </div>
+      <div class="homebar"></div>
+    </div></div><div class="pcap">S4 相册选择器<small>智能分类页签 · 长按/多选切换批量</small></div></div>
+
+    <!-- S5 AI 处理中 -->
+    <div class="pcol"><div class="phone"><div class="notch"><i></i></div><div class="screen">
+      <div class="statusbar"><span>9:41</span><span class="sicons"><i></i><i></i><i class="batt"></i></span></div>
+      <div class="appbar">
+        <span class="iconbtn"><svg class="ic"><use href="#i-back"/></svg></span>
+        <span class="t">AI 抠图中</span>
+        <span style="width:32px"></span>
+      </div>
+      <div class="body" style="gap:14px">
+        <div style="position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--line)">
+          <img src="assets/portrait.jpg" style="width:100%;display:block">
+          <div class="checker" style="position:absolute;inset:0;clip-path:inset(0 0 46% 0)"></div>
+          <img src="assets/cut_portrait.png" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;clip-path:inset(0 0 46% 0)">
+          <div style="position:absolute;left:0;right:0;top:54%;height:3px;background:linear-gradient(90deg,#FF9EBB,#F2568A);box-shadow:0 0 14px rgba(242,86,138,.65)"></div>
+          <span style="position:absolute;top:10px;left:10px;font-size:10px;font-weight:800;background:#fff;color:var(--pink-deep);padding:4px 10px;border-radius:99px;box-shadow:var(--shadow)">扫描中 · 54%</span>
+        </div>
+        <div class="cardlet" style="padding:14px">
+          <div class="rowlab"><span>发丝级分割</span><b>预计 2 秒</b></div>
+          <div class="slider"><div class="fill" style="width:54%"></div><span class="knob" style="left:54%"></span></div>
+          <div style="display:flex;gap:6px;margin-top:10px;font-size:10.5px;color:var(--ink-3)">
+            <span style="color:#2E9E75;font-weight:700">✓ 载入模型</span><span>›</span>
+            <span style="color:var(--pink-deep);font-weight:700">● 推理分割</span><span>›</span>
+            <span>边缘去污</span><span>›</span><span>合成</span>
+          </div>
+        </div>
+        <div>
+          <div class="rowlab" style="margin-bottom:7px"><span>模型档位</span><span style="color:var(--ink-3)">本次生效</span></div>
+          <div class="seg"><span class="on">⚡ 快速 · 4.4MB</span><span>💎 高清 · 214MB</span></div>
+          <div style="font-size:10.5px;color:var(--ink-3);margin-top:8px;padding:0 2px">复杂背景 / 长发建议高清档；首次使用高清档需下载模型。</div>
+        </div>
+        <div style="flex:1"></div>
+        <button class="btn btn-soft btn-lg" style="margin-bottom:16px">取消</button>
+      </div>
+      <div class="homebar"></div>
+    </div></div><div class="pcap">S5 AI 处理中<small>扫描线动效 + 阶段进度 + 双档模型切换</small></div></div>
+
+    <!-- S6 结果编辑器 -->
+    <div class="pcol"><div class="phone"><div class="notch"><i></i></div><div class="screen">
+      <div class="statusbar"><span>9:41</span><span class="sicons"><i></i><i></i><i class="batt"></i></span></div>
+      <div class="appbar">
+        <span class="iconbtn"><svg class="ic"><use href="#i-back"/></svg></span>
+        <span class="t">编辑结果</span>
+        <span class="iconbtn"><svg class="ic"><use href="#i-undo"/></svg></span>
+        <span class="iconbtn"><svg class="ic"><use href="#i-redo"/></svg></span>
+      </div>
+      <div class="body" style="gap:12px">
+        <div class="checker" style="position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--line);flex:none">
+          <img src="assets/cut_portrait.png" style="width:100%;display:block">
+          <img src="assets/portrait.jpg" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;clip-path:inset(0 68% 0 0)">
+          <div style="position:absolute;top:0;bottom:0;left:32%;width:2.5px;background:#fff;box-shadow:0 0 8px rgba(92,68,81,.3)"></div>
+          <span style="position:absolute;top:calc(50% - 15px);left:calc(32% - 15px);width:30px;height:30px;border-radius:50%;background:#fff;box-shadow:0 3px 10px rgba(92,68,81,.25);display:flex;align-items:center;justify-content:center;color:var(--pink-deep)"><svg class="ic" style="width:15px;height:15px"><use href="#i-compare"/></svg></span>
+          <span style="position:absolute;top:8px;left:8px;font-size:9.5px;font-weight:800;background:#fff;padding:3px 8px;border-radius:99px;color:var(--ink-2)">原图</span>
+          <span style="position:absolute;top:8px;right:8px;font-size:9.5px;font-weight:800;background:var(--pink);padding:3px 8px;border-radius:99px;color:#fff">抠图后</span>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:center">
+          <span class="chip on"><svg class="ic" style="width:12px;height:12px;vertical-align:-2px"><use href="#i-eye"/></svg> 对比</span>
+          <span class="chip">棋盘格</span><span class="chip">纯色预览</span>
+        </div>
+        <div style="flex:1"></div>
+        <div style="display:flex;justify-content:space-around;padding:10px 0;background:#fff;border:1px solid var(--line);border-radius:18px">
+          <span class="tab on"><svg class="ic"><use href="#i-palette"/></svg>换背景</span>
+          <span class="tab"><svg class="ic"><use href="#i-brush"/></svg>精修</span>
+          <span class="tab"><svg class="ic"><use href="#i-crop"/></svg>裁剪</span>
+          <span class="tab"><svg class="ic" style="opacity:.45"><use href="#i-sun"/></svg>阴影</span>
+        </div>
+        <button class="btn btn-primary btn-lg" style="margin-bottom:14px"><svg class="ic" style="width:17px;height:17px;color:#fff"><use href="#i-download"/></svg>导出</button>
+      </div>
+      <div class="homebar"></div>
+    </div></div><div class="pcap">S6 结果编辑器<small>前后对比滑块 · 底部四大功能页签（阴影为规划）</small></div></div>
+  </div>
+
+  <!-- 阶段 C：换背景 -->
+  <div class="stage-title"><span class="step">C</span><h3>更换背景</h3></div>
+  <p class="stage-desc">三种背景类型：马卡龙纯色（可自定义与收藏）、本地图片（可调模糊/亮度）、透明底。对应引擎的 Color / Image / Transparent 三种输出模式。</p>
+  <div class="phones">
+
+    <!-- S7 纯色背景 -->
+    <div class="pcol"><div class="phone"><div class="notch"><i></i></div><div class="screen">
+      <div class="statusbar"><span>9:41</span><span class="sicons"><i></i><i></i><i class="batt"></i></span></div>
+      <div class="appbar">
+        <span class="iconbtn"><svg class="ic"><use href="#i-back"/></svg></span>
+        <span class="t">换背景</span>
+        <span class="iconbtn"><svg class="ic"><use href="#i-check"/></svg></span>
+      </div>
+      <div class="body" style="gap:12px">
+        <div style="position:relative;border-radius:18px;overflow:hidden;background:#F8C8DC;border:1px solid var(--line);flex:none">
+          <img src="assets/cut_portrait.png" style="width:100%;display:block">
+        </div>
+        <div class="seg"><span class="on">🎨 纯色</span><span>🏞 图片</span><span>▦ 透明</span></div>
+        <div class="cardlet" style="padding:13px">
+          <div class="rowlab" style="margin-bottom:9px"><span>马卡龙色卡</span><span style="color:var(--pink-deep)">草莓粉 #F8C8DC</span></div>
+          <div class="swatches">
+            <span class="sw on" style="background:#F8C8DC"></span>
+            <span class="sw" style="background:#FF9EBB"></span>
+            <span class="sw" style="background:#FFE29A"></span>
+            <span class="sw" style="background:#A8E6CF"></span>
+            <span class="sw" style="background:#A9D9F5"></span>
+            <span class="sw" style="background:#C9B6F5"></span>
+            <span class="sw" style="background:#FFFFFF;box-shadow:inset 0 0 0 1.5px var(--line)"></span>
+            <span class="sw" style="background:#F5F0EB"></span>
+            <span class="sw" style="background:conic-gradient(#FF9EBB,#FFE29A,#A8E6CF,#A9D9F5,#C9B6F5,#FF9EBB);display:flex;align-items:center;justify-content:center;color:#fff"><svg class="ic" style="width:14px;height:14px;stroke-width:2.6"><use href="#i-plus"/></svg></span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:12px">
+            <svg class="ic" style="width:15px;height:15px;color:var(--ink-3)"><use href="#i-heart"/></svg>
+            <span style="font-size:11px;color:var(--ink-2);font-weight:600">我的收藏</span>
+            <span class="sw" style="width:24px;height:24px;border-radius:8px;background:#FDE6EF"></span>
+            <span class="sw" style="width:24px;height:24px;border-radius:8px;background:#E7F6EF"></span>
+            <span class="sw" style="width:24px;height:24px;border-radius:8px;background:#EFE9FC"></span>
+          </div>
+        </div>
+        <div class="cardlet" style="padding:12px 13px">
+          <div class="rowlab"><span>边缘羽化</span><b>1 px</b></div>
+          <div class="slider"><div class="fill" style="width:20%"></div><span class="knob" style="left:20%"></span></div>
+          <div class="rowlab" style="margin-top:6px"><span>颜色去污（防白边）</span><span style="color:#2E9E75;font-weight:800">开 ●</span></div>
+        </div>
+        <div style="flex:1"></div>
+        <button class="btn btn-primary btn-lg" style="margin-bottom:14px">应用背景</button>
+      </div>
+      <div class="homebar"></div>
+    </div></div><div class="pcap">S7 换背景 · 纯色<small>马卡龙色卡 + 收藏 + 羽化/去污参数（引擎真实能力）</small></div></div>
+
+    <!-- S8 图片背景 -->
+    <div class="pcol"><div class="phone"><div class="notch"><i></i></div><div class="screen">
+      <div class="statusbar"><span>9:41</span><span class="sicons"><i></i><i></i><i class="batt"></i></span></div>
+      <div class="appbar">
+        <span class="iconbtn"><svg class="ic"><use href="#i-back"/></svg></span>
+        <span class="t">换背景</span>
+        <span class="iconbtn"><svg class="ic"><use href="#i-check"/></svg></span>
+      </div>
+      <div class="body" style="gap:12px">
+        <div style="position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--line);flex:none">
+          <img src="assets/beach.jpg" style="width:100%;display:block;filter:blur(1.5px) brightness(1.04)">
+          <img src="assets/cut_portrait.png" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain">
+        </div>
+        <div class="seg"><span>🎨 纯色</span><span class="on">🏞 图片</span><span>▦ 透明</span></div>
+        <div>
+          <div class="rowlab" style="margin-bottom:8px"><span>选择背景图</span><span style="color:var(--pink-deep);font-weight:700">＋ 从相册添加</span></div>
+          <div style="display:flex;gap:8px">
+            <div style="width:56px;height:56px;border-radius:13px;overflow:hidden;outline:2.5px solid var(--pink);outline-offset:2px"><img src="assets/beach.jpg" style="width:100%;height:100%;object-fit:cover"></div>
+            <div style="width:56px;height:56px;border-radius:13px;background:linear-gradient(150deg,#FFD9E6,#C9B6F5)"></div>
+            <div style="width:56px;height:56px;border-radius:13px;background:linear-gradient(150deg,#A8E6CF,#A9D9F5)"></div>
+            <div style="width:56px;height:56px;border-radius:13px;background:linear-gradient(150deg,#FFE29A,#FF9EBB)"></div>
+          </div>
+          <div style="font-size:10px;color:var(--ink-3);margin-top:7px">内置「奶油渐变」素材 · AI 场景生成规划中</div>
+        </div>
+        <div class="cardlet" style="padding:12px 13px">
+          <div class="rowlab"><span>背景模糊</span><b>12%</b></div>
+          <div class="slider"><div class="fill" style="width:12%"></div><span class="knob" style="left:12%"></span></div>
+          <div class="rowlab" style="margin-top:8px"><span>背景亮度</span><b>+4%</b></div>
+          <div class="slider"><div class="fill" style="width:56%"></div><span class="knob" style="left:56%"></span></div>
+        </div>
+        <div style="flex:1"></div>
+        <button class="btn btn-primary btn-lg" style="margin-bottom:14px">应用背景</button>
+      </div>
+      <div class="homebar"></div>
+    </div></div><div class="pcap">S8 换背景 · 图片<small>本地图片 / 内置渐变素材 · 模糊与亮度调节</small></div></div>
+
+    <!-- S9 精修 -->
+    <div class="pcol"><div class="phone"><div class="notch"><i></i></div><div class="screen">
+      <div class="statusbar"><span>9:41</span><span class="sicons"><i></i><i></i><i class="batt"></i></span></div>
+      <div class="appbar">
+        <span class="iconbtn"><svg class="ic"><use href="#i-back"/></svg></span>
+        <span class="t">边缘精修</span>
+        <span class="iconbtn"><svg class="ic"><use href="#i-check"/></svg></span>
+      </div>
+      <div class="body" style="gap:12px">
+        <div class="checker" style="position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--line);flex:1">
+          <img src="assets/cut_hard.png" style="width:100%;height:100%;object-fit:cover;object-position:70% 20%">
+          <span style="position:absolute;top:36%;left:58%;width:52px;height:52px;border:2.5px dashed var(--pink);border-radius:50%;background:rgba(255,127,165,.14)"></span>
+          <span style="position:absolute;bottom:8px;left:8px;font-size:9.5px;font-weight:800;background:#fff;padding:3px 9px;border-radius:99px;color:var(--ink-2)">双指缩放 · 单指涂抹</span>
+        </div>
+        <div style="display:flex;gap:9px">
+          <div class="cardlet" style="flex:1;padding:11px;text-align:center;border:2px solid var(--pink);background:var(--pink-pale)">
+            <svg class="ic" style="width:19px;height:19px;color:var(--pink-deep)"><use href="#i-eraser"/></svg>
+            <div style="font-size:11.5px;font-weight:800;color:var(--pink-deep)">擦除</div>
+          </div>
+          <div class="cardlet" style="flex:1;padding:11px;text-align:center">
+            <svg class="ic" style="width:19px;height:19px;color:var(--ink-2)"><use href="#i-brush"/></svg>
+            <div style="font-size:11.5px;font-weight:800">恢复</div>
+          </div>
+          <div class="cardlet" style="flex:1;padding:11px;text-align:center">
+            <svg class="ic" style="width:19px;height:19px;color:#7A5FD0"><use href="#i-wand"/></svg>
+            <div style="font-size:11.5px;font-weight:800">智能笔</div>
+          </div>
+        </div>
+        <div class="cardlet" style="padding:12px 13px;margin-bottom:14px">
+          <div class="rowlab"><span>笔刷大小</span><b>52 px</b></div>
+          <div class="slider"><div class="fill" style="width:44%"></div><span class="knob" style="left:44%"></span></div>
+          <div style="display:flex;justify-content:space-between;margin-top:8px">
+            <span class="chip"><svg class="ic" style="width:12px;height:12px;vertical-align:-2px"><use href="#i-undo"/></svg> 撤销</span>
+            <span class="chip"><svg class="ic" style="width:12px;height:12px;vertical-align:-2px"><use href="#i-redo"/></svg> 重做</span>
+            <span class="chip">重置全部</span>
+          </div>
+        </div>
+      </div>
+      <div class="homebar"></div>
+    </div></div><div class="pcap">S9 边缘精修<small>擦除 / 恢复 / 智能笔 + 笔刷大小（参考 remove.bg）</small></div></div>
+  </div>
+
+  <!-- 阶段 D：导出与批量 -->
+  <div class="stage-title"><span class="step">D</span><h3>导出、分享与批量</h3></div>
+  <p class="stage-desc">导出保留原分辨率、无水印；透明底自动选 PNG。批量流程统一设背景后队列处理，可暂停与失败重试。</p>
+  <div class="phones">
+
+    <!-- S10 导出 -->
+    <div class="pcol"><div class="phone"><div class="notch"><i></i></div><div class="screen">
+      <div class="statusbar"><span>9:41</span><span class="sicons"><i></i><i></i><i class="batt"></i></span></div>
+      <div class="appbar">
+        <span class="iconbtn"><svg class="ic"><use href="#i-back"/></svg></span>
+        <span class="t">导出</span>
+        <span style="width:32px"></span>
+      </div>
+      <div class="body" style="gap:12px">
+        <div style="display:flex;gap:12px;align-items:center" class="cardlet">
+          <div class="checker" style="width:84px;height:84px;border-radius:14px;overflow:hidden;margin:12px 0 12px 12px;flex:none"><img src="assets/cut_portrait.png" style="width:100%;height:100%;object-fit:cover"></div>
+          <div style="padding-right:12px">
+            <div style="font-size:13px;font-weight:800">cherry_20261203.png</div>
+            <div style="font-size:11px;color:var(--ink-3);margin-top:3px">1067 × 600 · 透明底 · 约 1.2 MB</div>
+            <span class="chip on" style="margin-top:7px;display:inline-block">✓ 无水印 · 原分辨率</span>
+          </div>
+        </div>
+        <div class="cardlet" style="padding:13px">
+          <div class="rowlab" style="margin-bottom:8px"><span>格式</span></div>
+          <div class="seg"><span class="on">PNG · 透明</span><span>JPG · 白底</span><span>WebP</span></div>
+          <div class="rowlab" style="margin:12px 0 8px"><span>尺寸</span></div>
+          <div style="display:flex;gap:7px">
+            <span class="chip on">原始</span><span class="chip">2048px</span><span class="chip">1080px</span><span class="chip">自定义</span>
+          </div>
+        </div>
+        <div class="cardlet" style="padding:13px">
+          <div class="rowlab" style="margin-bottom:9px"><span>快速分享到</span></div>
+          <div style="display:flex;gap:12px;justify-content:space-around">
+            <span class="tab"><span style="width:38px;height:38px;border-radius:13px;background:var(--mint-pale);display:flex;align-items:center;justify-content:center;color:#2E9E75"><svg class="ic" style="width:18px;height:18px"><use href="#i-image"/></svg></span>相册</span>
+            <span class="tab"><span style="width:38px;height:38px;border-radius:13px;background:var(--sky-pale);display:flex;align-items:center;justify-content:center;color:#3D85B8"><svg class="ic" style="width:18px;height:18px"><use href="#i-share"/></svg></span>系统分享</span>
+            <span class="tab"><span style="width:38px;height:38px;border-radius:13px;background:var(--lav-pale);display:flex;align-items:center;justify-content:center;color:#7A5FD0"><svg class="ic" style="width:18px;height:18px"><use href="#i-folder"/></svg></span>文件</span>
+            <span class="tab"><span style="width:38px;height:38px;border-radius:13px;background:var(--butter-pale);display:flex;align-items:center;justify-content:center;color:#C08A2D"><svg class="ic" style="width:18px;height:18px"><use href="#i-sticker"/></svg></span>存为贴纸</span>
+          </div>
+        </div>
+        <div style="flex:1"></div>
+        <button class="btn btn-primary btn-lg"><svg class="ic" style="width:17px;height:17px;color:#fff"><use href="#i-download"/></svg>保存到相册</button>
+        <div style="text-align:center;font-size:10.5px;color:var(--ink-3);margin:8px 0 14px">保存后可在「作品」中继续编辑</div>
+      </div>
+      <div class="homebar"></div>
+    </div></div><div class="pcap">S10 导出与分享<small>格式 / 尺寸 / 分享渠道 · 免费无水印</small></div></div>
+
+    <!-- S11 批量 -->
+    <div class="pcol"><div class="phone"><div class="notch"><i></i></div><div class="screen">
+      <div class="statusbar"><span>9:41</span><span class="sicons"><i></i><i></i><i class="batt"></i></span></div>
+      <div class="appbar">
+        <span class="iconbtn"><svg class="ic"><use href="#i-back"/></svg></span>
+        <span class="t">批量处理 · 8 张</span>
+        <span class="chip">暂停</span>
+      </div>
+      <div class="body" style="gap:12px">
+        <div class="cardlet" style="padding:12px 13px">
+          <div class="rowlab"><span>统一背景</span><span style="color:var(--pink-deep);font-weight:700">透明底 PNG</span></div>
+          <div style="display:flex;gap:7px;margin-top:9px">
+            <span class="chip on">▦ 透明</span><span class="chip">🎨 纯色</span><span class="chip">🏞 图片</span>
+          </div>
+        </div>
+        <div class="cardlet" style="padding:12px 13px">
+          <div class="rowlab"><span>总进度</span><b>5 / 8</b></div>
+          <div class="slider"><div class="fill" style="width:62%"></div></div>
+          <div style="font-size:10.5px;color:var(--ink-3)">快速档 · 预计剩余 6 秒 · 息屏继续处理</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;overflow:hidden">
+          <div class="cardlet" style="display:flex;align-items:center;gap:10px;padding:8px 10px">
+            <div class="checker" style="width:40px;height:40px;border-radius:10px;overflow:hidden;flex:none"><img src="assets/cut_portrait.png" style="width:100%;height:100%;object-fit:cover"></div>
+            <span style="font-size:11.5px;font-weight:700;flex:1">IMG_2041.jpg</span>
+            <span style="font-size:10px;font-weight:800;color:#2E9E75;background:var(--mint-pale);padding:3px 9px;border-radius:99px">✓ 完成</span>
+          </div>
+          <div class="cardlet" style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-color:var(--pink-soft)">
+            <div style="width:40px;height:40px;border-radius:10px;overflow:hidden;flex:none"><img src="assets/clean.jpg" style="width:100%;height:100%;object-fit:cover"></div>
+            <span style="font-size:11.5px;font-weight:700;flex:1">IMG_2042.jpg</span>
+            <span style="font-size:10px;font-weight:800;color:var(--pink-deep);background:var(--pink-pale);padding:3px 9px;border-radius:99px">● 处理中</span>
+          </div>
+          <div class="cardlet" style="display:flex;align-items:center;gap:10px;padding:8px 10px">
+            <div style="width:40px;height:40px;border-radius:10px;background:linear-gradient(140deg,#FFE5A0,#FFC2D4);flex:none"></div>
+            <span style="font-size:11.5px;font-weight:700;flex:1">IMG_2043.jpg</span>
+            <span style="font-size:10px;font-weight:700;color:var(--ink-3);background:var(--cream);padding:3px 9px;border-radius:99px">排队</span>
+          </div>
+          <div class="cardlet" style="display:flex;align-items:center;gap:10px;padding:8px 10px">
+            <div style="width:40px;height:40px;border-radius:10px;background:linear-gradient(140deg,#B8E6D9,#A9D9F5);flex:none"></div>
+            <span style="font-size:11.5px;font-weight:700;flex:1">IMG_2044.jpg</span>
+            <span style="font-size:10px;font-weight:800;color:#C08A2D;background:var(--butter-pale);padding:3px 9px;border-radius:99px">⟳ 重试</span>
+          </div>
+        </div>
+        <div style="flex:1"></div>
+        <button class="btn btn-mint btn-lg" style="margin-bottom:14px"><svg class="ic" style="width:17px;height:17px;color:#fff"><use href="#i-download"/></svg>完成后全部导出</button>
+      </div>
+      <div class="homebar"></div>
+    </div></div><div class="pcap">S11 批量处理<small>统一背景 · 队列状态 · 失败重试</small></div></div>
+
+    <!-- S12 作品库 -->
+    <div class="pcol"><div class="phone"><div class="notch"><i></i></div><div class="screen">
+      <div class="statusbar"><span>9:41</span><span class="sicons"><i></i><i></i><i class="batt"></i></span></div>
+      <div class="appbar">
+        <span class="t" style="text-align:left;padding-left:4px">我的作品</span>
+        <span class="iconbtn"><svg class="ic"><use href="#i-grid"/></svg></span>
+        <span class="iconbtn"><svg class="ic"><use href="#i-trash"/></svg></span>
+      </div>
+      <div class="body" style="gap:10px">
+        <div style="display:flex;gap:8px">
+          <span class="chip on">全部 12</span><span class="chip">透明底</span><span class="chip">换底色</span><span class="chip">贴纸</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div>
+            <div class="checker" style="aspect-ratio:.85;border-radius:16px;overflow:hidden;border:1px solid var(--line)"><img src="assets/cut_portrait.png" style="width:100%;height:100%;object-fit:cover"></div>
+            <div style="font-size:11px;font-weight:700;margin-top:6px">职业照 · 透明底</div>
+            <div style="font-size:10px;color:var(--ink-3)">今天 09:41 · PNG</div>
+          </div>
+          <div>
+            <div style="aspect-ratio:.85;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#F8C8DC"><img src="assets/cut_portrait.png" style="width:100%;height:100%;object-fit:cover"></div>
+            <div style="font-size:11px;font-weight:700;margin-top:6px">职业照 · 草莓粉</div>
+            <div style="font-size:10px;color:var(--ink-3)">今天 09:38 · JPG</div>
+          </div>
+          <div>
+            <div style="aspect-ratio:.85;border-radius:16px;overflow:hidden;border:1px solid var(--line);position:relative"><img src="assets/beach.jpg" style="width:100%;height:100%;object-fit:cover"><img src="assets/cut_hard.png" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain"></div>
+            <div style="font-size:11px;font-weight:700;margin-top:6px">海边合成</div>
+            <div style="font-size:10px;color:var(--ink-3)">昨天 · JPG</div>
+          </div>
+          <div>
+            <div class="checker" style="aspect-ratio:.85;border-radius:16px;overflow:hidden;border:1px solid var(--line)"><img src="assets/cut_hard.png" style="width:100%;height:100%;object-fit:cover"></div>
+            <div style="font-size:11px;font-weight:700;margin-top:6px">长发人像 · 高清档</div>
+            <div style="font-size:10px;color:var(--ink-3)">昨天 · PNG</div>
+          </div>
+        </div>
+        <div style="flex:1"></div>
+      </div>
+      <div class="tabbar">
+        <span class="tab"><svg class="ic"><use href="#i-home"/></svg>首页</span>
+        <span class="tab on"><svg class="ic"><use href="#i-folder"/></svg>作品</span>
+        <span class="tab"><svg class="ic"><use href="#i-settings"/></svg>设置</span>
+      </div>
+      <div class="homebar"></div>
+    </div></div><div class="pcap">S12 作品库<small>本地工程可再次编辑 · 分类筛选</small></div></div>
+  </div>
+
+  <!-- 阶段 E：设置 -->
+  <div class="stage-title"><span class="step">E</span><h3>设置与模型管理</h3></div>
+  <p class="stage-desc">模型体积与档位来自 change-bg 引擎的真实注册表；隐私说明明确「无网络权限也可完整使用」。</p>
+  <div class="phones">
+
+    <!-- S13 设置 -->
+    <div class="pcol"><div class="phone"><div class="notch"><i></i></div><div class="screen">
+      <div class="statusbar"><span>9:41</span><span class="sicons"><i></i><i></i><i class="batt"></i></span></div>
+      <div class="appbar">
+        <span class="t" style="text-align:left;padding-left:4px">设置</span>
+      </div>
+      <div class="body" style="gap:11px">
+        <div class="cardlet" style="padding:13px">
+          <div style="font-size:12.5px;font-weight:800;margin-bottom:9px">🧠 模型管理</div>
+          <div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line)">
+            <span style="width:32px;height:32px;border-radius:10px;background:var(--butter-pale);color:#C08A2D;display:flex;align-items:center;justify-content:center"><svg class="ic" style="width:16px;height:16px"><use href="#i-bolt"/></svg></span>
+            <div style="flex:1"><div style="font-size:12px;font-weight:700">快速档 U2Netp</div><div style="font-size:10px;color:var(--ink-3)">4.4 MB · 秒级 · 简单背景</div></div>
+            <span class="chip on" style="font-size:10px">默认 ✓</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line)">
+            <span style="width:32px;height:32px;border-radius:10px;background:var(--lav-pale);color:#7A5FD0;display:flex;align-items:center;justify-content:center"><svg class="ic" style="width:16px;height:16px"><use href="#i-sparkle"/></svg></span>
+            <div style="flex:1"><div style="font-size:12px;font-weight:700">均衡档 BiRefNet-lite</div><div style="font-size:10px;color:var(--ink-3)">214 MB · 已下载</div></div>
+            <span class="chip" style="font-size:10px">设默认</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;padding:7px 0">
+            <span style="width:32px;height:32px;border-radius:10px;background:var(--pink-pale);color:var(--pink-deep);display:flex;align-items:center;justify-content:center"><svg class="ic" style="width:16px;height:16px"><use href="#i-heart"/></svg></span>
+            <div style="flex:1"><div style="font-size:12px;font-weight:700">高清档 BiRefNet</div><div style="font-size:10px;color:var(--ink-3)">930 MB · 复杂背景发丝最佳</div></div>
+            <span class="chip" style="font-size:10px;color:var(--pink-deep)">下载</span>
+          </div>
+        </div>
+        <div class="cardlet" style="padding:13px">
+          <div style="font-size:12.5px;font-weight:800;margin-bottom:9px">🎀 外观</div>
+          <div class="rowlab" style="margin-bottom:8px"><span>主题色</span></div>
+          <div class="swatches">
+            <span class="sw on" style="background:#FF7FA5;width:28px;height:28px"></span>
+            <span class="sw" style="background:#8FDDBE;width:28px;height:28px"></span>
+            <span class="sw" style="background:#B9A3F0;width:28px;height:28px"></span>
+            <span class="sw" style="background:#8FC7EE;width:28px;height:28px"></span>
+            <span class="sw" style="background:#FFD98E;width:28px;height:28px"></span>
+          </div>
+          <div class="rowlab" style="margin-top:11px"><span>界面模式</span><span style="color:var(--pink-deep);font-weight:800">☀ 始终浅色</span></div>
+        </div>
+        <div class="cardlet" style="padding:11px 13px;display:flex;align-items:center;gap:10px;background:var(--mint-pale);border-color:#CBEDDE">
+          <svg class="ic" style="width:17px;height:17px;color:#2E9E75"><use href="#i-shield"/></svg>
+          <div style="flex:1"><div style="font-size:11.5px;font-weight:800;color:#2E7D5F">隐私说明</div><div style="font-size:10px;color:#5FA98B">无网络权限也可完整使用 · 查看开源许可</div></div>
+          <svg class="ic" style="width:14px;height:14px;color:#5FA98B;transform:rotate(180deg)"><use href="#i-back"/></svg>
+        </div>
+        <div style="text-align:center;font-size:10px;color:var(--ink-3);margin-top:2px">樱桃抠图 v1.0.0 · 引擎 change-bg (Rust) · MIT</div>
+        <div style="flex:1"></div>
+      </div>
+      <div class="tabbar">
+        <span class="tab"><svg class="ic"><use href="#i-home"/></svg>首页</span>
+        <span class="tab"><svg class="ic"><use href="#i-folder"/></svg>作品</span>
+        <span class="tab on"><svg class="ic"><use href="#i-settings"/></svg>设置</span>
+      </div>
+      <div class="homebar"></div>
+    </div></div><div class="pcap">S13 设置<small>三档模型管理 · 马卡龙主题色 · 隐私与开源许可</small></div></div>
+  </div>
+</section>
+
+<!-- ===== 04 设计系统 ===== -->
+<section id="ds">
+  <div class="sec-head"><span class="no">04</span><h2>设计系统 · Macaron Light</h2></div>
+  <p class="sec-sub">全部浅色令牌，无纯黑与深色块；文字使用暖紫棕而非黑色，阴影带草莓粉色调。落地建议映射为 Material 3 动态取色的固定浅色方案。</p>
+  <div class="ds-grid">
+    <div class="ds-card">
+      <h3>🎨 色彩令牌</h3>
+      <div class="tokens">
+        <div class="token"><div class="ball" style="background:#FF7FA5"></div><b>草莓粉</b>#FF7FA5 · Primary</div>
+        <div class="token"><div class="ball" style="background:#F2568A"></div><b>樱桃红</b>#F2568A · 强调/渐变</div>
+        <div class="token"><div class="ball" style="background:#FFC2D4"></div><b>粉霜</b>#FFC2D4 · 边框</div>
+        <div class="token"><div class="ball" style="background:#FFE4EE"></div><b>粉雾</b>#FFE4EE · 选中底</div>
+        <div class="token"><div class="ball" style="background:#FFF6F9"></div><b>奶油底</b>#FFF6F9 · 页面背景</div>
+        <div class="token"><div class="ball" style="background:#8FDDBE"></div><b>薄荷</b>#8FDDBE · 成功/批量</div>
+        <div class="token"><div class="ball" style="background:#B9A3F0"></div><b>香芋紫</b>#B9A3F0 · 支撑/AI</div>
+        <div class="token"><div class="ball" style="background:#FFD98E"></div><b>奶油黄</b>#FFD98E · 警示/快速</div>
+        <div class="token"><div class="ball" style="background:#8FC7EE"></div><b>天空蓝</b>#8FC7EE · 信息</div>
+        <div class="token"><div class="ball" style="background:#5C4451"></div><b>暖紫棕</b>#5C4451 · 正文(非黑)</div>
+      </div>
+      <h3 style="margin-top:22px">🔤 字阶（Noto Sans SC / 思源黑体）</h3>
+      <div class="type-demo">
+        <div><span style="font-size:22px;font-weight:900">页面大标题 Display</span><small>22sp / Black 900</small></div>
+        <div><span style="font-size:16px;font-weight:800">区块标题 Title</span><small>16sp / ExtraBold 800</small></div>
+        <div><span style="font-size:14px;font-weight:700">卡片标题 Label</span><small>14sp / Bold 700</small></div>
+        <div><span style="font-size:13px">正文与说明 Body</span><small>13sp / Regular 400</small></div>
+        <div><span style="font-size:11px;color:var(--ink-3)">辅助信息 Caption</span><small>11sp / Regular · ink-3</small></div>
+      </div>
+    </div>
+    <div class="ds-card">
+      <h3>✨ 图标（24dp · 1.8pt 圆头线性）</h3>
+      <div class="icongrid">
+        <div class="cell"><svg class="ic"><use href="#i-scissors"/></svg></div>
+        <div class="cell"><svg class="ic"><use href="#i-image"/></svg></div>
+        <div class="cell"><svg class="ic"><use href="#i-palette"/></svg></div>
+        <div class="cell"><svg class="ic"><use href="#i-brush"/></svg></div>
+        <div class="cell"><svg class="ic"><use href="#i-eraser"/></svg></div>
+        <div class="cell"><svg class="ic"><use href="#i-wand"/></svg></div>
+        <div class="cell"><svg class="ic"><use href="#i-layers"/></svg></div>
+        <div class="cell"><svg class="ic"><use href="#i-compare"/></svg></div>
+        <div class="cell"><svg class="ic"><use href="#i-crop"/></svg></div>
+        <div class="cell"><svg class="ic"><use href="#i-download"/></svg></div>
+        <div class="cell"><svg class="ic"><use href="#i-share"/></svg></div>
+        <div class="cell"><svg class="ic"><use href="#i-batch"/></svg></div>
+        <div class="cell"><svg class="ic"><use href="#i-camera"/></svg></div>
+        <div class="cell"><svg class="ic"><use href="#i-sparkle"/></svg></div>
+        <div class="cell"><svg class="ic"><use href="#i-shield"/></svg></div>
+        <div class="cell"><svg class="ic"><use href="#i-sticker"/></svg></div>
+      </div>
+      <h3 style="margin-top:22px">🧩 组件规范</h3>
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;gap:10px;align-items:center">
+          <button class="btn btn-primary btn-md">主按钮 48dp</button>
+          <button class="btn btn-soft btn-md">次按钮</button>
+          <button class="btn btn-mint btn-sm">批量绿</button>
+        </div>
+        <div style="display:flex;gap:8px"><span class="chip on">选中 Chip</span><span class="chip">普通 Chip</span><span class="chip">圆角 999</span></div>
+        <div class="cardlet" style="padding:12px 14px;font-size:12px;color:var(--ink-2)">卡片：白底 · 圆角 16dp · 边框 #F6E3EB · 粉色柔和投影</div>
+        <div>
+          <div class="rowlab"><span>滑杆 Slider</span><b>52%</b></div>
+          <div class="slider"><div class="fill" style="width:52%"></div><span class="knob" style="left:52%"></span></div>
+        </div>
+        <div style="font-size:12px;color:var(--ink-2)">间距 4/8/12/16/24 · 触控目标 ≥44dp · 圆角体系 12/16/20/999 · 动效 200ms 弹性缓动</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 05 扩展路线 ===== -->
+<section id="road">
+  <div class="sec-head"><span class="no">05</span><h2>可扩展功能路线</h2></div>
+  <p class="sec-sub">编辑器采用「底部页签 + 面板」的可插拔架构，新能力以页签形式挂入，不改动主流程。以下按版本优先级排列。</p>
+  <div class="road-grid">
+    <div class="road"><span class="ph t-pink">v1.1</span>
+      <div class="rico" style="background:var(--butter-pale);color:#C08A2D"><svg class="ic"><use href="#i-id"/></svg></div>
+      <h4>证件照制作</h4><p>一寸/二寸/签证规格模板 + 标准红蓝白底色，复用现有抠图与纯色合成能力，开发成本最低、需求最刚性。</p>
+    </div>
+    <div class="road"><span class="ph t-pink">v1.1</span>
+      <div class="rico" style="background:var(--lav-pale);color:#7A5FD0"><svg class="ic"><use href="#i-sticker"/></svg></div>
+      <h4>贴纸导出</h4><p>抠图主体 + 白描边 + 圆角阴影，一键导出微信/Telegram 贴纸包，社交传播自带增长。</p>
+    </div>
+    <div class="road"><span class="ph t-lav">v1.2</span>
+      <div class="rico" style="background:var(--mint-pale);color:#2E9E75"><svg class="ic"><use href="#i-sun"/></svg></div>
+      <h4>智能投影</h4><p>基于 alpha 蒙版生成接触阴影/倒影，让合成不「悬浮」；纯算法实现，可离线。</p>
+    </div>
+    <div class="road"><span class="ph t-lav">v1.2</span>
+      <div class="rico" style="background:var(--sky-pale);color:#3D85B8"><svg class="ic"><use href="#i-crop"/></svg></div>
+      <h4>电商尺寸模板</h4><p>淘宝主图 800²、小红书 3:4、故事 9:16 等画布模板，主体自动居中缩放，配合批量服务卖家。</p>
+    </div>
+    <div class="road"><span class="ph t-mint">v2.0</span>
+      <div class="rico" style="background:var(--pink-pale);color:var(--pink-deep)"><svg class="ic"><use href="#i-sparkle"/></svg></div>
+      <h4>AI 场景背景</h4><p>端侧小模型或可选云端生成「摄影棚 / 奶油渐变 / 节日场景」背景；保持默认离线，云端能力显式开关。</p>
+    </div>
+    <div class="road"><span class="ph t-mint">v2.0</span>
+      <div class="rico" style="background:var(--butter-pale);color:#C08A2D"><svg class="ic"><use href="#i-wand"/></svg></div>
+      <h4>魔法消除 / 路人移除</h4><p>涂抹式对象擦除（端侧 inpainting 模型），与现有画笔精修共享交互框架。</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <b>樱桃抠图 CherryCut</b> · Android 高保真设计稿 v1.0 · 引擎：change-bg（Rust + ONNX Runtime，MIT/Apache-2.0 模型可商用）<br>
+  示例照片均为引擎真实输出 · 竞品交互参考 PhotoRoom / remove.bg 公开资料 · 本稿为设计确认稿，未包含开发实现
+</footer>
+
+</div>
+</body>
+</html>

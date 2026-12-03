@@ -32,7 +32,14 @@ fn set_ort_path(path: &str) -> Result<(), String> {
     match result {
         Ok(Ok(_)) => Ok(()),
         Ok(Err(e)) => Err(format!("ONNX Runtime 初始化失败: {e}")),
-        Err(_) => Err("ONNX Runtime 加载失败：请检查库路径、ABI 与系统版本兼容性".into()),
+        Err(payload) => {
+            let detail = payload
+                .downcast_ref::<String>()
+                .cloned()
+                .or_else(|| payload.downcast_ref::<&str>().map(|s| s.to_string()))
+                .unwrap_or_else(|| "<no panic message>".into());
+            Err(format!("ONNX Runtime 加载失败：{detail}（请检查库路径、ABI 与系统版本兼容性）"))
+        }
     }
 }
 

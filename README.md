@@ -13,6 +13,7 @@ crates/
     process.rs      高层流水线（CLI 与 FFI 共用），支持复用 Segmenter 批量处理
   change-bg-cli/    PC 命令行（静态链接 ONNX Runtime，构建时自动下载）
   change-bg-ffi/    C ABI + JNI 绑定（cdylib/staticlib）
+  cherry-render/    App 侧 2D 画布（vello 0.4）：GPU(vello_gpu/wgpu 30) + CPU(vello_cpu) 双后端
 android/            ChangeBg.kt 封装、jniLibs 产物、接入文档（android/README.md）
 scripts/build-android.sh   cargo-ndk 交叉编译 arm64-v8a / armeabi-v7a / x86_64
 ```
@@ -104,6 +105,39 @@ FFI 两种链接方式：`--features dynamic`（默认，Android 用，运行时
 | u2netp | 0.1s | 0.4s | 快速预览/移动端 |
 
 批量处理复用 `Segmenter` 可摊薄加载成本。质量优先用 birefnet（或速度更快的 rmbg-1.4），速度优先用 ormbg / u2net / u2netp。
+
+## App 画布：vello 0.4 双后端（cherry-render）
+
+编辑器（S6 预览 / S9 精修 / S8 背景合成）的图层不再依赖 Compose 逐帧 `drawBitmap`，改由
+`crates/cherry-render` 组织成同一份场景，渲染到两条后端：
+
+| 后端 | crate | 用途 |
+|---|---|---|
+| GPU | `vello_gpu = "0.4.0"` + `wgpu = "30"` | Android（Vulkan）/ 桌面 Metal、DX12 |
+| CPU | `vello_cpu = "0.4.0"` | 老 GPU 兜底、桌面对照、CI 出图 |
+
+```bash
+# 桌面对照图（CPU 后端，无需显卡）
+cargo run -p cherry-render --example cpu_preview -- design/assets/portrait.jpg design/assets/cut_portrait.png examples/cherry_vello_cpu.png
+# GPU 离屏渲染（需可编译 vello 计算着色器的 GPU）
+cargo run -p cherry-render --example offscreen
+# 不同画布尺寸的 CPU 光栅化耗时
+cargo run --release -p cherry-render --example bench
+```
+
+实测（本机 2015 款 Intel Iris Pro / macOS）：
+
+- CPU 光栅化：1067×600 **13 ms**、2048×2048 **45 ms**、3000×4000 **133 ms**；
+- 该机 Metal 编译器对 vello 的 image/blur 计算着色器报 `Compiler attempted an internal error`，
+  `full_image_support` 打不开；因此桌面对照走 CPU，GPU 路径以 `aarch64-linux-android` 编译通过 +
+  真机（Adreno/Mali Vulkan）验证，见 `android/README.md`。
+
+其他要点：
+
+- `vello_gpu 0.4` 与旧版差异：`Renderer::new(device, queue, config)`、`render(..., RenderOptions)`，
+  `Scene` 改成 `set_paint(...)` + `fill_path/fill_rect` 状态式绘制；
+- 图片用 `ImageSource::Pixmap`（像素随 scene 上传，无需 `TextureBindings` 管线），避免额外纹理管理；
+- 需要 `full_image_support` 才能做图片采样；`blurred_rounded_rect`/`gradient_sweep` 等可按需裁剪包体。
 
 ## 许可
 

@@ -1,0 +1,837 @@
+package com.changebg.ui.screens
+
+import android.graphics.Bitmap
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.Brush
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Compare
+import androidx.compose.material.icons.rounded.Crop
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.IosShare
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Redo
+import androidx.compose.material.icons.rounded.Style
+import androidx.compose.material.icons.rounded.Undo
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.changebg.core.CherryState
+import com.changebg.core.ImageUtils
+import com.changebg.core.ModelKind
+import com.changebg.core.Route
+import com.changebg.core.Work
+import com.changebg.ui.components.BadgeLabel
+import com.changebg.ui.components.CherryAppBar
+import com.changebg.ui.components.CherryTabBar
+import com.changebg.ui.components.GradientButton
+import com.changebg.ui.components.IconCircle
+import com.changebg.ui.components.IconPill
+import com.changebg.ui.components.LabelRow
+import com.changebg.ui.components.PillChip
+import com.changebg.ui.components.SegmentControl
+import com.changebg.ui.components.SoftButton
+import com.changebg.ui.components.SoftCard
+import com.changebg.ui.components.SoftSlider
+import com.changebg.ui.components.checkerboard
+import com.changebg.ui.theme.Bg
+import com.changebg.ui.theme.Card
+import com.changebg.ui.theme.Ink
+import com.changebg.ui.theme.Ink2
+import com.changebg.ui.theme.Ink3
+import com.changebg.ui.theme.LavInk
+import com.changebg.ui.theme.LavPale
+import com.changebg.ui.theme.Line
+import com.changebg.ui.theme.MacaronSwatches
+import com.changebg.ui.theme.MintInk
+import com.changebg.ui.theme.MintLine
+import com.changebg.ui.theme.MintPale
+import com.changebg.ui.theme.Pink
+import com.changebg.ui.theme.PinkDeep
+import com.changebg.ui.theme.PinkPale
+import com.changebg.ui.theme.PinkSoft
+import kotlinx.coroutines.delay
+
+/** S5 AI 处理中 */
+@Composable
+fun ProcessingScreen(state: CherryState, onCancel: () -> Unit, onDone: () -> Unit) {
+    var reveal by remember { mutableStateOf(false) }
+    LaunchedEffect(state.running, state.cutout) {
+        if (!state.running && state.cutout != null) {
+            reveal = true
+            delay(700)
+            onDone()
+        }
+    }
+    val scan by animateFloatAsState(
+        targetValue = if (reveal) 1f else state.progress.coerceIn(0.05f, 0.92f),
+        animationSpec = tween(500), label = "scan",
+    )
+
+    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
+        CherryAppBar(
+            title = "AI 抠图中",
+            onBack = onCancel,
+        ) { }
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            state.original?.let { src ->
+                val ratio = src.width.toFloat() / src.height.coerceAtLeast(1)
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(ratio)
+                        .clip(RoundedCornerShape(18.dp))
+                        .border(1.dp, Line, RoundedCornerShape(18.dp)),
+                ) {
+                    Image(src.asImageBitmap(), null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
+                    Canvas(Modifier.fillMaxSize()) {
+                        val y = size.height * scan
+                        // 已扫描区：淡淡的白雾，表示正在被"处理"
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(Color.White.copy(alpha = .55f), Color.White.copy(alpha = .06f)),
+                                startY = 0f,
+                                endY = y,
+                            ),
+                            size = androidx.compose.ui.geometry.Size(size.width, y),
+                        )
+                        drawLine(
+                            brush = Brush.horizontalGradient(listOf(Color(0xFFFF9EBB), PinkDeep)),
+                            start = Offset(0f, y),
+                            end = Offset(size.width, y),
+                            strokeWidth = 6f,
+                        )
+                    }
+                    BadgeLabel("扫描中 · ${(scan * 100).toInt()}%", Color.White, PinkDeep,
+                        Modifier.align(Alignment.TopStart).padding(10.dp))
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            SoftCard {
+                LabelRow("发丝级分割", if (state.running) "预计 2 秒" else "已完成")
+                Spacer(Modifier.height(6.dp))
+                SoftSlider(value = state.progress.coerceIn(0.02f, 1f), onValueChange = {})
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val stages = listOf("载入模型", "推理分割", "边缘去污", "合成")
+                    val idx = when {
+                        state.progress < 0.2f -> 0
+                        state.progress < 0.85f -> 1
+                        state.progress < 0.99f -> 2
+                        else -> 3
+                    }
+                    stages.forEachIndexed { i, s ->
+                        Text(
+                            (if (i < idx) "✓ " else if (i == idx) "● " else "") + s,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = when {
+                                i < idx -> MintInk
+                                i == idx -> PinkDeep
+                                else -> Ink3
+                            },
+                        )
+                        if (i < stages.size - 1) Text("›", fontSize = 10.5.sp, color = Ink3)
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            LabelRow("模型档位", if (state.defaultKind == ModelKind.FAST) "本次生效" else "本次生效")
+            Spacer(Modifier.height(6.dp))
+            SegmentControl(
+                items = listOf("⚡ 快速 · 4.4MB", "💎 均衡 · 214MB", "✨ 高清 · 930MB"),
+                index = when (state.defaultKind) {
+                    ModelKind.FAST -> 0
+                    ModelKind.BALANCED -> 1
+                    ModelKind.QUALITY -> 2
+                },
+                onSelect = { i ->
+                    val kind = when (i) {
+                        0 -> ModelKind.FAST
+                        1 -> ModelKind.BALANCED
+                        else -> ModelKind.QUALITY
+                    }
+                    if (state.modelReady[kind] == true) state.useModel(kind)
+                    else state.say("请先在设置中下载${kind.title}")
+                },
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "复杂背景 / 长发建议高清档；首次使用高清档需在设置页下载模型。",
+                fontSize = 10.5.sp, color = Ink3, lineHeight = 16.sp,
+            )
+            Spacer(Modifier.weight(1f))
+            SoftButton("取消", modifier = Modifier.fillMaxWidth(), onClick = onCancel)
+            Spacer(Modifier.height(16.dp).navigationBarsPadding())
+        }
+    }
+}
+
+/** S6 结果编辑器（前后对比滑块） */
+@Composable
+fun EditorScreen(
+    state: CherryState,
+    onBack: () -> Unit,
+    onBgColor: () -> Unit,
+    onBgImage: () -> Unit,
+    onRefine: () -> Unit,
+    onExport: () -> Unit,
+) {
+    val cut = state.edited ?: state.cutout
+    val src = state.original
+    android.util.Log.i(
+        "CherryCut",
+        "editor cut=${cut?.width}x${cut?.height} src=${src?.width}x${src?.height} edited=${state.edited != null}",
+    )
+    var compare by remember { mutableStateOf(0.34f) }
+    var dragTo by remember { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
+        CherryAppBar(title = "编辑结果", onBack = onBack) {
+            IconCircle(Icons.Rounded.Undo, size = 32.dp)
+            IconCircle(Icons.Rounded.Redo, size = 32.dp)
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            if (cut != null && src != null) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(vertical = 6.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .checkerboard(9.dp)
+                        .border(1.dp, Line, RoundedCornerShape(18.dp))
+                        .pointerInput(Unit) {
+                            detectDragGestures(
+                                onDragStart = { dragTo = true },
+                                onDragEnd = { dragTo = false },
+                                onDragCancel = { dragTo = false },
+                                onDrag = { change, _ ->
+                                    compare = (change.position.x / size.width).coerceIn(0.08f, 0.92f)
+                                },
+                            )
+                        },
+                ) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val frac = compare
+                        drawIntoCanvas { canvas ->
+                            val nc = canvas.nativeCanvas
+                            val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+                            val bmpAspect = cut.width.toFloat() / cut.height
+                            val viewAspect = size.width / size.height
+                            val dst = if (viewAspect > bmpAspect) {
+                                val h = size.height.toInt()
+                                val w = (h * bmpAspect).toInt()
+                                android.graphics.Rect((size.width.toInt() - w) / 2, 0, (size.width.toInt() + w) / 2, h)
+                            } else {
+                                val w = size.width.toInt()
+                                val h = (w / bmpAspect).toInt()
+                                android.graphics.Rect(0, (size.height.toInt() - h) / 2, w, (size.height.toInt() + h) / 2)
+                            }
+                            nc.drawBitmap(cut, null, dst, paint)
+                            nc.save()
+                            nc.clipRect(0f, 0f, size.width * frac, size.height)
+                            nc.drawBitmap(src, null, dst, paint)
+                            nc.restore()
+                        }
+                        val x = size.width * frac
+                        drawRect(
+                            color = Color.White,
+                            topLeft = Offset(x - 1.2f, 0f),
+                            size = androidx.compose.ui.geometry.Size(2.4f, size.height),
+                        )
+                        val knob = Offset(x, size.height / 2)
+                        drawCircle(Color.White, radius = 15f, center = knob)
+                        drawCircle(Pink, radius = 15f, center = knob, style = Stroke(width = 0f))
+                        drawCircle(Pink, radius = 6f, center = knob)
+                    }
+                    BadgeLabel("原图", Color.White, Ink2, Modifier.align(Alignment.TopStart).padding(8.dp))
+                    BadgeLabel("抠图后", Pink, Color.White, Modifier.align(Alignment.TopEnd).padding(8.dp))
+                }
+                Text(
+                    "拖动分割线对比前后效果",
+                    fontSize = 10.5.sp, color = Ink3,
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    textAlign = TextAlign.Center,
+                )
+            } else {
+                SoftCard { Text("暂无编辑对象", fontSize = 13.sp, color = Ink2) }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                IconPill("对比", Icons.Rounded.Visibility, selected = true)
+                PillChip("棋盘格", selected = true)
+                PillChip("纯色预览", onClick = onBgColor)
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Card)
+                .border(1.dp, Line, RoundedCornerShape(18.dp))
+                .padding(vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+        ) {
+            ToolTab("换背景", Icons.Rounded.Palette, true, onClick = onBgColor)
+            ToolTab("精修", Icons.Rounded.Brush, false, onClick = onRefine)
+            ToolTab("裁剪", Icons.Rounded.Crop, false) { state.say("裁剪功能规划中") }
+            ToolTab("阴影", Icons.Rounded.WbSunny, false, dim = true) { state.say("智能投影规划中") }
+        }
+        GradientButton(
+            "导出",
+            icon = Icons.Rounded.Download,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            onClick = onExport,
+        )
+    }
+}
+
+@Composable
+private fun ToolTab(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, active: Boolean, dim: Boolean = false, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onClick() }) {
+        Icon(icon, null, tint = if (active) PinkDeep else if (dim) Ink3.copy(alpha = .45f) else Ink2, modifier = Modifier.size(22.dp))
+        Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (active) PinkDeep else Ink3)
+    }
+}
+
+/** S7 换背景 · 纯色 */
+@Composable
+fun BgColorScreen(state: CherryState, onBack: () -> Unit, onPickImage: () -> Unit, onApply: () -> Unit) {
+    val cut = state.edited ?: state.cutout
+    var selected by remember {
+        mutableIntStateOf(MacaronSwatches.indexOfFirst { it.toArgb() == state.bgColor }.takeIf { it >= 0 } ?: 0)
+    }
+    var feather by remember { mutableStateOf(state.feather.toFloat()) }
+
+    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
+        CherryAppBar(title = "换背景", onBack = onBack) {
+            IconCircle(Icons.Rounded.Check, onClick = onApply, tint = PinkDeep, size = 32.dp)
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
+            if (cut != null) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(cut.width.toFloat() / cut.height)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(MacaronSwatches[selected])
+                        .border(1.dp, Line, RoundedCornerShape(18.dp)),
+                ) {
+                    Image(cut.asImageBitmap(), null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            SegmentControl(listOf("🎨 纯色", "🏞 图片", "▦ 透明"), 0, onSelect = {
+                when (it) {
+                    1 -> onPickImage()
+                    2 -> { state.bgImage = null; state.edited = null; onApply() }
+                }
+            })
+            Spacer(Modifier.height(12.dp))
+            SoftCard {
+                LabelRow("马卡龙色卡", colorName(selected))
+                Spacer(Modifier.height(9.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MacaronSwatches.take(6).forEachIndexed { i, c ->
+                        Box(
+                            Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(c)
+                                .border(if (i == selected) 2.5.dp else 0.dp, if (i == selected) Pink else Color.Transparent, RoundedCornerShape(12.dp))
+                                .clickable { selected = i; state.bgColor = c.toArgb() }
+                        )
+                    }
+                    Box(
+                        Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
+                            .background(
+                                androidx.compose.ui.graphics.Brush.linearGradient(
+                                    listOf(Color(0xFFFF9EBB), Color(0xFFFFE29A), Color(0xFFA8E6CF), Color(0xFFC9B6F5))
+                                )
+                            )
+                            .clickable { state.say("自定义取色规划中") },
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(androidx.compose.material.icons.Icons.Rounded.Add, null, tint = Color.White, modifier = Modifier.size(16.dp)) }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(androidx.compose.material.icons.Icons.Rounded.Style, null, tint = Ink3, modifier = Modifier.size(15.dp))
+                    Text("我的收藏", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Ink2)
+                    listOf(Color(0xFFFDE6EF), Color(0xFFE7F6EF), Color(0xFFEFE9FC)).forEach {
+                        Box(Modifier.size(24.dp).clip(RoundedCornerShape(8.dp)).background(it))
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            SoftCard {
+                LabelRow("边缘羽化", "${feather.toInt()} px")
+                SoftSlider(feather / 12f, onValueChange = { feather = it * 12f; state.feather = feather.toInt() })
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("颜色去污（防白边）", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Ink2)
+                    Text("开 ●", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = MintInk)
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+        GradientButton("应用背景", modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), onClick = {
+            state.cutout?.let { state.edited = ImageUtils.compositeOnColor(it, state.bgColor) }
+            onApply()
+        })
+    }
+}
+
+private fun colorName(index: Int): String = when (index) {
+    0 -> "草莓粉 #F8C8DC"
+    1 -> "珊瑚粉 #FF9EBB"
+    2 -> "奶油黄 #FFE29A"
+    3 -> "薄荷绿 #A8E6CF"
+    4 -> "天空蓝 #A9D9F5"
+    5 -> "香芋紫 #C9B6F5"
+    6 -> "纯白 #FFFFFF"
+    else -> "燕麦灰 #F5F0EB"
+}
+
+/** S8 换背景 · 图片 */
+@Composable
+fun BgImageScreen(state: CherryState, onBack: () -> Unit, onPickGallery: () -> Unit, onApply: () -> Unit) {
+    val cut = state.edited ?: state.cutout
+    var bgBitmap by remember { mutableStateOf<Bitmap?>(state.bgImage) }
+    var blur by remember { mutableStateOf(state.bgBlur) }
+    var bright by remember { mutableStateOf(state.bgBright) }
+
+    LaunchedEffect(Unit) {
+        if (bgBitmap == null) {
+            bgBitmap = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { ImageUtils.loadAsset(state.appContext, "samples/beach.jpg", 1200) }.getOrNull()
+            }
+        }
+    }
+
+    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
+        CherryAppBar(title = "换背景", onBack = onBack) {
+            IconCircle(Icons.Rounded.Check, onClick = onApply, tint = PinkDeep, size = 32.dp)
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
+            if (cut != null) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(cut.width.toFloat() / cut.height)
+                        .clip(RoundedCornerShape(18.dp))
+                        .border(1.dp, Line, RoundedCornerShape(18.dp)),
+                ) {
+                    bgBitmap?.let {
+                        Image(it.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    }
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(Color.White.copy(alpha = 0.06f))
+                    )
+                    Image(cut.asImageBitmap(), null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            SegmentControl(listOf("🎨 纯色", "🏞 图片", "▦ 透明"), 1, onSelect = { if (it == 0) onBack() })
+            Spacer(Modifier.height(12.dp))
+            LabelRow("选择背景图", "＋ 从相册添加", PinkDeep)
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    Modifier
+                        .size(60.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .border(2.5.dp, Pink, RoundedCornerShape(13.dp))
+                        .clickable { onPickGallery() },
+                ) {
+                    bgBitmap?.let { Image(it.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                }
+                listOf(
+                    listOf(Color(0xFFFFD9E6), Color(0xFFC9B6F5)),
+                    listOf(Color(0xFFA8E6CF), Color(0xFFA9D9F5)),
+                    listOf(Color(0xFFFFE29A), Color(0xFFFF9EBB)),
+                ).forEach { pair ->
+                    Box(
+                        Modifier
+                            .size(60.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(androidx.compose.ui.graphics.Brush.linearGradient(pair))
+                            .clickable { state.say("内置渐变素材规划中") }
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text("内置「奶油渐变」素材 · AI 场景生成规划中", fontSize = 10.sp, color = Ink3)
+            Spacer(Modifier.height(12.dp))
+            SoftCard {
+                LabelRow("背景模糊", "${(blur * 100).toInt()}%")
+                SoftSlider(blur, onValueChange = { blur = it; state.bgBlur = it })
+                Spacer(Modifier.height(6.dp))
+                LabelRow("背景亮度", "+${(bright * 100).toInt()}%")
+                SoftSlider(bright, onValueChange = { bright = it; state.bgBright = it })
+            }
+            Spacer(Modifier.height(14.dp))
+        }
+        GradientButton("应用背景", modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), onClick = {
+            bgBitmap?.let { bg ->
+                state.bgImage = bg
+                state.cutout?.let { state.edited = ImageUtils.compositeOnImage(it, bg, blur * 24f) }
+            }
+            onApply()
+        })
+    }
+}
+
+/** S9 边缘精修：擦除 / 恢复双画笔 */
+@Composable
+fun RefineScreen(state: CherryState, onBack: () -> Unit) {
+    val originalCut = remember { state.cutout }
+    var working by remember { mutableStateOf(originalCut?.copy(Bitmap.Config.ARGB_8888, true)) }
+    var version by remember { mutableIntStateOf(0) }
+    var touch by remember { mutableStateOf<Offset?>(null) }
+
+    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
+        CherryAppBar(title = "边缘精修", onBack = onBack) {
+            IconCircle(Icons.Rounded.Check, tint = PinkDeep, size = 32.dp, onClick = {
+                state.edited = working
+                onBack()
+            })
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            val bmp = working
+            if (bmp != null) {
+                val ratio = bmp.width.toFloat() / bmp.height
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(ratio)
+                        .clip(RoundedCornerShape(18.dp))
+                        .checkerboard(9.dp)
+                        .border(1.dp, Line, RoundedCornerShape(18.dp))
+                        .pointerInput(state.eraseMode, state.brushSize, bmp) {
+                            detectDragGestures(
+                                onDragStart = { pos ->
+                                    touch = pos
+                                    paintAt(bmp, originalCut, pos.x, pos.y, size.width.toFloat(), state)
+                                    version++
+                                },
+                                onDrag = { change, _ ->
+                                    touch = change.position
+                                    paintAt(bmp, originalCut, change.position.x, change.position.y, size.width.toFloat(), state)
+                                    version++
+                                },
+                                onDragEnd = { touch = null },
+                                onDragCancel = { touch = null },
+                            )
+                        },
+                ) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        drawIntoCanvas { cb ->
+                            cb.nativeCanvas.drawBitmap(
+                                bmp,
+                                null,
+                                android.graphics.Rect(0, 0, size.width.toInt(), size.height.toInt()),
+                                android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG),
+                            )
+                        }
+                        touch?.let { p ->
+                            drawCircle(
+                                color = if (state.eraseMode) Pink.copy(alpha = .55f) else MintInk.copy(alpha = .55f),
+                                radius = state.brushSize * 60f,
+                                center = p,
+                                style = Stroke(width = 2.5f),
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                ModeCard("擦除", Icons.Rounded.Brush, state.eraseMode, Modifier.weight(1f)) { state.eraseMode = true }
+                ModeCard("恢复", Icons.Rounded.AutoFixHigh, !state.eraseMode, Modifier.weight(1f)) { state.eraseMode = false }
+                ModeCard("智能笔", Icons.Rounded.Edit, false, Modifier.weight(1f)) { state.say("智能笔规划中") }
+            }
+            Spacer(Modifier.height(12.dp))
+            SoftCard {
+                LabelRow("笔刷大小", "${(state.brushSize * 60).toInt()} px")
+                SoftSlider(state.brushSize, onValueChange = { state.brushSize = it })
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    PillChip("撤销", onClick = {
+                        originalCut?.let {
+                            working = it.copy(Bitmap.Config.ARGB_8888, true)
+                            version++
+                        }
+                    })
+                    PillChip("重做")
+                    PillChip("重置全部", onClick = {
+                        originalCut?.let {
+                            working = it.copy(Bitmap.Config.ARGB_8888, true)
+                            version++
+                        }
+                    })
+                }
+            }
+            Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+private fun paintAt(
+    target: Bitmap,
+    source: Bitmap?,
+    x: Float,
+    y: Float,
+    viewWidth: Float,
+    state: CherryState,
+) {
+    val scale = target.width / viewWidth
+    val radius = state.brushSize * 60f * scale
+    val canvas = android.graphics.Canvas(target)
+    val px = x * scale
+    val py = y * scale
+    if (state.eraseMode) {
+        val paint = Paint().apply {
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+            isAntiAlias = true
+        }
+        canvas.drawCircle(px, py, radius, paint)
+    } else if (source != null) {
+        val path = android.graphics.Path()
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply { isAntiAlias = true }
+        canvas.save()
+        path.addCircle(px, py, radius, android.graphics.Path.Direction.CW)
+        canvas.clipPath(path)
+        canvas.drawBitmap(source, 0f, 0f, paint)
+        canvas.restore()
+    }
+}
+
+@Composable
+private fun ModeCard(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, active: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (active) PinkPale else Card)
+            .border(if (active) 2.dp else 1.dp, if (active) Pink else Line, RoundedCornerShape(16.dp))
+            .clickable { onClick() }
+            .padding(vertical = 11.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, null, tint = if (active) PinkDeep else Ink2, modifier = Modifier.size(19.dp))
+        Spacer(Modifier.height(4.dp))
+        Text(label, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = if (active) PinkDeep else Ink)
+    }
+}
+
+/** S10 导出与分享 */
+@Composable
+fun ExportScreen(
+    state: CherryState,
+    onBack: () -> Unit,
+    onSaved: () -> Unit,
+) {
+    val context = LocalContext.current
+    val cut = state.edited ?: state.cutout
+    var formatIndex by remember { mutableIntStateOf(0) }
+    var sizeIndex by remember { mutableIntStateOf(0) }
+    var savedMsg by remember { mutableStateOf<String?>(null) }
+
+    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
+        CherryAppBar(title = "导出", onBack = onBack)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
+            if (cut != null) {
+                SoftCard(padding = 12.dp) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(84.dp).clip(RoundedCornerShape(14.dp)).checkerboard(8.dp),
+                        ) { Image(cut.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text("cherry_${System.currentTimeMillis() % 100000}.${if (formatIndex == 0) "png" else "jpg"}",
+                                fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                            Text("${cut.width} × ${cut.height} · ${if (formatIndex == 0) "透明底" else "白底"}",
+                                fontSize = 11.sp, color = Ink3)
+                            Spacer(Modifier.height(6.dp))
+                            PillChip("✓ 无水印 · 原分辨率", selected = true)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                SoftCard {
+                    LabelRow("格式", if (formatIndex == 0) "PNG 保留透明" else "JPG 白底")
+                    Spacer(Modifier.height(8.dp))
+                    SegmentControl(listOf("PNG · 透明", "JPG · 白底"), formatIndex, onSelect = { formatIndex = it })
+                    Spacer(Modifier.height(12.dp))
+                    LabelRow("尺寸", when (sizeIndex) {
+                        0 -> "原始 ${cut.width}px"; 1 -> "2048px"; else -> "1080px"
+                    })
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        listOf("原始", "2048px", "1080px").forEachIndexed { i, s ->
+                            PillChip(s, selected = i == sizeIndex, onClick = { sizeIndex = i })
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                SoftCard {
+                    LabelRow("快速分享到", "")
+                    Spacer(Modifier.height(9.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+                        ShareTile("相册", Icons.Rounded.Download, MintPale, MintInk) {
+                            doSave(context, state, cut, formatIndex, sizeIndex, if (state.edited != null) "换底色" else "透明底") { msg ->
+                                savedMsg = msg
+                                onSaved()
+                            }
+                        }
+                        ShareTile("系统分享", Icons.Rounded.IosShare, com.changebg.ui.theme.SkyPale, com.changebg.ui.theme.SkyInk) {
+                            shareImage(context, cut, formatIndex)
+                        }
+                        ShareTile("文件", Icons.Rounded.Check, com.changebg.ui.theme.LavPale, LavInk) {
+                            state.say("导出到文件规划中")
+                        }
+                        ShareTile("存为贴纸", Icons.Rounded.Style, com.changebg.ui.theme.ButterPale, com.changebg.ui.theme.ButterInk) {
+                            state.say("贴纸导出规划中")
+                        }
+                    }
+                }
+                savedMsg?.let {
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MintPale)
+                            .border(1.dp, MintLine, RoundedCornerShape(14.dp)).padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.Check, null, tint = MintInk, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(it, fontSize = 11.5.sp, color = Color(0xFF2E7D5F), fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+        GradientButton(
+            "保存到相册", icon = Icons.Rounded.Download,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+            onClick = { doSave(context, state, cut, formatIndex, sizeIndex, if (state.edited != null) "换底色" else "透明底") { savedMsg = it; onSaved() } },
+        )
+        Text("保存后可在「作品」中继续编辑", fontSize = 10.5.sp, color = Ink3,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).navigationBarsPadding(),
+            textAlign = TextAlign.Center)
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+private fun doSave(
+    context: android.content.Context,
+    state: CherryState,
+    cut: Bitmap?,
+    formatIndex: Int,
+    sizeIndex: Int,
+    workLabel: String = "透明底",
+    onResult: (String) -> Unit,
+) {
+    if (cut == null) return
+    val scaled = when (sizeIndex) {
+        1 -> ImageUtils.scaleTo(cut, 2048)
+        2 -> ImageUtils.scaleTo(cut, 1080)
+        else -> cut
+    }
+    val finalBmp = if (formatIndex == 0) scaled else ImageUtils.compositeOnColor(scaled, android.graphics.Color.WHITE)
+    runCatching {
+        ImageUtils.saveToGallery(context, finalBmp, "cherry_${System.currentTimeMillis()}.${if (formatIndex == 0) "png" else "jpg"}", formatIndex == 0)
+    }.onSuccess {
+        state.addWork(finalBmp, if (formatIndex == 0) null else android.graphics.Color.WHITE, if (formatIndex == 0) workLabel else "白底")
+        onResult("已保存到相册 Pictures/CherryCut")
+    }.onFailure {
+        onResult("保存失败：${it.message}")
+    }
+}
+
+private fun shareImage(context: android.content.Context, cut: Bitmap?, formatIndex: Int) {
+    if (cut == null) return
+    val f = java.io.File(context.cacheDir, "share_${System.currentTimeMillis()}.${if (formatIndex == 0) "png" else "jpg"}")
+    java.io.FileOutputStream(f).use {
+        if (formatIndex == 0) cut.compress(Bitmap.CompressFormat.PNG, 100, it)
+        else cut.compress(Bitmap.CompressFormat.JPEG, 95, it)
+    }
+    val uri = androidx.core.content.FileProvider.getUriForFile(context, "com.changebg.fileprovider", f)
+    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = if (formatIndex == 0) "image/png" else "image/jpeg"
+        putExtra(android.content.Intent.EXTRA_STREAM, uri)
+        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(android.content.Intent.createChooser(intent, "分享到"))
+}
+
+@Composable
+private fun ShareTile(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, bg: Color, fg: Color, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onClick() }) {
+        Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(bg), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = fg, modifier = Modifier.size(18.dp))
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Ink3)
+    }
+}

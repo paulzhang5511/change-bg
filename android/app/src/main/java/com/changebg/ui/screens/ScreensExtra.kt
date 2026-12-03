@@ -1,0 +1,406 @@
+package com.changebg.ui.screens
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Dataset
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowBackIosNew
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.changebg.core.BatchItem
+import com.changebg.core.CherryState
+import com.changebg.core.ImageUtils
+import com.changebg.core.ModelKind
+import com.changebg.ui.components.BadgeLabel
+import com.changebg.ui.components.CherryAppBar
+import com.changebg.ui.components.CherryTabBar
+import com.changebg.ui.components.GradientButton
+import com.changebg.ui.components.IconCircle
+import com.changebg.ui.components.PillChip
+import com.changebg.ui.components.SoftButton
+import com.changebg.ui.components.SoftCard
+import com.changebg.ui.components.SoftSlider
+import com.changebg.ui.components.checkerboard
+import com.changebg.ui.theme.Bg
+import com.changebg.ui.theme.ButterInk
+import com.changebg.ui.theme.ButterPale
+import com.changebg.ui.theme.Card
+import com.changebg.ui.theme.Ink
+import com.changebg.ui.theme.Ink2
+import com.changebg.ui.theme.Ink3
+import com.changebg.ui.theme.Line
+import com.changebg.ui.theme.MintInk
+import com.changebg.ui.theme.MintLine
+import com.changebg.ui.theme.MintPale
+import com.changebg.ui.theme.Pink
+import com.changebg.ui.theme.PinkDeep
+import com.changebg.ui.theme.PinkPale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** S11 批量处理 */
+@Composable
+fun BatchScreen(
+    state: CherryState,
+    onBack: () -> Unit,
+    onPickMore: () -> Unit,
+    onExport: () -> Unit,
+) {
+    var transparent by remember { mutableStateOf(true) }
+    val items = state.batch
+    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
+        CherryAppBar(
+            title = "批量处理 · ${items.size} 张",
+            onBack = onBack,
+        ) {
+            PillChip(if (state.batchRunning) "处理中" else "已完成", selected = state.batchRunning)
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
+            SoftCard {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("统一背景", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Ink2)
+                    Text(if (transparent) "透明底 PNG" else "纯色底", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = PinkDeep)
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    PillChip("▦ 透明", selected = transparent, onClick = { transparent = true })
+                    PillChip("🎨 纯色", selected = !transparent, onClick = { transparent = false })
+                    PillChip("🏞 图片", onClick = { state.say("批量图片背景规划中") })
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            SoftCard {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("总进度", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Ink2)
+                    Text("${state.batchDone} / ${items.size}", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = PinkDeep)
+                }
+                Spacer(Modifier.height(6.dp))
+                SoftSlider(
+                    value = if (items.isEmpty()) 0f else state.batchDone.toFloat() / items.size,
+                    onValueChange = {},
+                )
+                Text(
+                    if (state.batchRunning) "本地处理中 · 可继续使用其他功能" else "点击右下角开始，或继续添加图片",
+                    fontSize = 10.5.sp, color = Ink3,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            items.forEachIndexed { i, item ->
+                BatchRow(item, index = i)
+                Spacer(Modifier.height(7.dp))
+            }
+            if (items.size < 50) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Card)
+                        .border(1.dp, Line, RoundedCornerShape(14.dp))
+                        .clickable { onPickMore() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Add, null, tint = PinkDeep, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("继续添加图片", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PinkDeep)
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SoftButton("清空", modifier = Modifier.weight(1f), onClick = {
+                state.batch = emptyList(); state.batchDone = 0
+            })
+            GradientButton(
+                if (state.batchRunning) "处理中…" else "开始批量处理",
+                modifier = Modifier.weight(2f),
+                enabled = items.isNotEmpty() && !state.batchRunning,
+                onClick = { state.runBatch(items, state.bgColor, transparent) },
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun BatchRow(item: BatchItem, index: Int) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var thumb by remember(item.uri) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(item.uri) {
+        thumb = withContext(Dispatchers.IO) {
+            runCatching { ImageUtils.loadSampled(context, item.uri, 240) }.getOrNull()
+        }
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(Card)
+            .border(1.dp, if (item.status == BatchItem.ST_RUNNING) Pink.copy(alpha = .35f) else Line, RoundedCornerShape(14.dp))
+            .padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).checkerboard(6.dp)) {
+            thumb?.let { Image(it.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(item.name, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
+        when (item.status) {
+            BatchItem.ST_DONE -> BadgeLabel("✓ 完成", MintPale, MintInk)
+            BatchItem.ST_RUNNING -> BadgeLabel("● 处理中", PinkPale, PinkDeep)
+            BatchItem.ST_FAILED -> BadgeLabel("⟳ 重试", ButterPale, ButterInk)
+            else -> BadgeLabel("排队", com.changebg.ui.theme.Cream, Ink3)
+        }
+    }
+}
+
+/** S12 作品库 */
+@Composable
+fun WorksScreen(state: CherryState, onBack: () -> Unit, onOpen: (com.changebg.core.Work) -> Unit, onOpenSettings: () -> Unit = {}) {
+    var filter by remember { mutableStateOf(0) }
+    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding()) {
+        CherryAppBar(title = "我的作品", leftAlign = true) {
+            IconCircle(Icons.Rounded.Dataset, size = 32.dp)
+            IconCircle(Icons.Rounded.Delete, size = 32.dp, onClick = { state.say("长按作品可删除") })
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillChip("全部 ${state.works.size}", selected = filter == 0, onClick = { filter = 0 })
+                PillChip("透明底", selected = filter == 1, onClick = { filter = 1 })
+                PillChip("换底色", selected = filter == 2, onClick = { filter = 2 })
+            }
+            Spacer(Modifier.height(12.dp))
+            if (state.works.isEmpty()) {
+                SoftCard {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp)) {
+                        Icon(Icons.Rounded.Folder, null, tint = Ink3, modifier = Modifier.size(30.dp))
+                        Spacer(Modifier.height(8.dp))
+                        Text("还没有作品", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Ink)
+                        Text("导出或换背景后会自动保存在这里", fontSize = 11.sp, color = Ink3)
+                    }
+                }
+            } else {
+                val filtered = when (filter) {
+                    1 -> state.works.filter { it.bgColor == null }
+                    2 -> state.works.filter { it.bgColor != null }
+                    else -> state.works
+                }
+                filtered.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        pair.forEach { work ->
+                            WorkCell(work, Modifier.weight(1f)) { onOpen(work) }
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+        }
+        CherryTabBar(selected = 1, onSelect = { i ->
+            if (i == 0) onBack()
+            if (i == 2) onOpenSettings()
+        })
+    }
+}
+
+@Composable
+private fun WorkCell(work: com.changebg.core.Work, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    var bmp by remember(work.id) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(work.id) {
+        bmp = withContext(Dispatchers.IO) {
+            runCatching { ImageUtils.loadFile(work.cutPath, 420) }.getOrNull()
+        }
+    }
+    Column(modifier.clickable { onClick() }) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(0.85f)
+                .clip(RoundedCornerShape(16.dp))
+                .then(if (work.bgColor != null) Modifier.background(Color(work.bgColor!!)) else Modifier.checkerboard(8.dp))
+                .border(1.dp, Line, RoundedCornerShape(16.dp)),
+        ) {
+            bmp?.let { Image(it.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+        }
+        Text(work.title, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(top = 6.dp))
+        Text("${work.timeLabel} · ${work.typeLabel}", fontSize = 10.sp, color = Ink3)
+    }
+}
+
+/** S13 设置 */
+@Composable
+fun SettingsScreen(state: CherryState, onBack: () -> Unit, onOpenWorks: () -> Unit = {}, onOpenHome: () -> Unit = onBack) {
+    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding()) {
+        CherryAppBar(title = "设置", leftAlign = true)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
+            SoftCard {
+                Text("🧠 模型管理", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                Spacer(Modifier.height(9.dp))
+                ModelKind.entries.forEachIndexed { i, kind ->
+                    ModelRow(
+                        kind = kind,
+                        ready = state.modelReady[kind] == true,
+                        isDefault = state.defaultKind == kind,
+                        downloading = state.downloading == kind.id,
+                        progress = state.downloadProgress,
+                        onDownload = { state.downloadModel(kind) },
+                        onSetDefault = { state.useModel(kind) },
+                    )
+                    if (i < ModelKind.entries.size - 1) {
+                        Spacer(Modifier.height(6.dp))
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(Line.copy(alpha = .8f)))
+                        Spacer(Modifier.height(6.dp))
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            SoftCard {
+                Text("🎀 外观", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                Spacer(Modifier.height(10.dp))
+                Text("主题色", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Ink2)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf(
+                        Color(0xFFFF7FA5), com.changebg.ui.theme.Mint, com.changebg.ui.theme.Lav,
+                        com.changebg.ui.theme.Sky, com.changebg.ui.theme.Butter,
+                    ).forEachIndexed { i, c ->
+                        Box(
+                            Modifier
+                                .size(28.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(c)
+                                .border(if (i == 0) 2.5.dp else 0.dp, if (i == 0) Pink else Color.Transparent, RoundedCornerShape(10.dp))
+                                .clickable { state.say("多主题切换规划中，当前固定草莓粉") },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("界面模式", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Ink2)
+                    Text("☀ 始终浅色", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = PinkDeep)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MintPale)
+                    .border(1.dp, MintLine, RoundedCornerShape(14.dp))
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.Shield, null, tint = MintInk, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("隐私说明", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF2E7D5F))
+                    Text("无网络权限也可完整使用 · 查看开源许可", fontSize = 10.sp, color = Color(0xFF5FA98B))
+                }
+                Icon(Icons.Rounded.ArrowBackIosNew, null, tint = Color(0xFF5FA98B), modifier = Modifier.size(14.dp))
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "樱桃抠图 v1.0.0 · 引擎 change-bg (Rust + ONNX Runtime) · 模型 MIT / Apache-2.0 可商用\n本地推理设备：${com.changebg.core.Engine.deviceSummary()}",
+                fontSize = 10.sp, color = Ink3, lineHeight = 16.sp,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            Spacer(Modifier.height(14.dp))
+        }
+        CherryTabBar(selected = 2, onSelect = { i ->
+            if (i == 1) onOpenWorks()
+            if (i == 0) onOpenHome()
+        })
+    }
+}
+
+@Composable
+private fun ModelRow(
+    kind: ModelKind,
+    ready: Boolean,
+    isDefault: Boolean,
+    downloading: Boolean,
+    progress: Float,
+    onDownload: () -> Unit,
+    onSetDefault: () -> Unit,
+) {
+    val tintBg = when (kind) {
+        ModelKind.FAST -> ButterPale
+        ModelKind.BALANCED -> com.changebg.ui.theme.LavPale
+        else -> PinkPale
+    }
+    val tint = when (kind) {
+        ModelKind.FAST -> ButterInk
+        ModelKind.BALANCED -> com.changebg.ui.theme.LavInk
+        else -> PinkDeep
+    }
+    val icon = when (kind) {
+        ModelKind.FAST -> Icons.Rounded.Bolt
+        ModelKind.BALANCED -> Icons.Rounded.AutoAwesome
+        else -> Icons.Rounded.Favorite
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(tintBg), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(kind.title, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+            Text(
+                if (downloading) "下载中 ${(progress * 100).toInt()}%" else if (ready) kind.desc else "${kind.approxSize} · 未下载",
+                fontSize = 10.sp, color = Ink3,
+            )
+        }
+        when {
+            downloading -> PillChip("${(progress * 100).toInt()}%", selected = true)
+            isDefault -> PillChip("默认 ✓", selected = true)
+            ready -> PillChip("设默认", onClick = onSetDefault)
+            else -> PillChip("下载", selected = true, onClick = onDownload)
+        }
+    }
+}

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/change-bg-core", "crates/change-bg-cli", "crates/change-bg-ffi"]
+members = ["crates/change-bg-core", "crates/change-bg-cli", "crates/change-bg-ffi", "crates/cherry-render"]
 
 [workspace.package]
 version = "0.2.0"
