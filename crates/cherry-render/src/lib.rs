@@ -53,6 +53,8 @@ pub trait Painter {
     fn clip_rect(&mut self, rect: Rect);
     fn pop_clip(&mut self);
     fn fill_circle(&mut self, center: (f64, f64), radius: f64);
+    /// 空心圆环（画笔光标）：外圆 + 反向内圆，nonzero 填充规则下形成环
+    fn fill_ring(&mut self, center: (f64, f64), radius: f64, thickness: f64);
 }
 
 impl Painter for vello_gpu::Scene {
@@ -87,6 +89,11 @@ impl Painter for vello_gpu::Scene {
 
     fn fill_circle(&mut self, center: (f64, f64), radius: f64) {
         let path = circle_path(center, radius);
+        self.fill_path(&path);
+    }
+
+    fn fill_ring(&mut self, center: (f64, f64), radius: f64, thickness: f64) {
+        let path = ring_path(center, radius, thickness);
         self.fill_path(&path);
     }
 }
@@ -127,6 +134,11 @@ impl Painter for vello_cpu::RenderContext {
         let path = circle_path(center, radius);
         self.fill_path(&path);
     }
+
+    fn fill_ring(&mut self, center: (f64, f64), radius: f64, thickness: f64) {
+        let path = ring_path(center, radius, thickness);
+        self.fill_path(&path);
+    }
 }
 
 /// 主题色（与 Compose 端 Color.kt 保持一致）
@@ -149,6 +161,21 @@ impl Default for Theme {
             ink: 0xFF3A3340,
         }
     }
+}
+
+/// 外圆顺时针 + 内圆逆时针，nonzero 规则下中间挖空
+fn ring_path(center: (f64, f64), radius: f64, thickness: f64) -> kurbo::BezPath {
+    let inner = (radius - thickness).max(0.2);
+    let mut path = circle_path(center, radius);
+    let (cx, cy) = center;
+    let k = inner * 0.552_284_749_8_f64;
+    // 逆序：从右侧出发向上，方向与外圆相反
+    path.move_to((cx + inner, cy));
+    path.curve_to((cx + inner, cy - k), (cx + k, cy - inner), (cx, cy - inner));
+    path.curve_to((cx - k, cy - inner), (cx - inner, cy - k), (cx - inner, cy));
+    path.curve_to((cx - inner, cy + k), (cx - k, cy + inner), (cx, cy + inner));
+    path.curve_to((cx + k, cy + inner), (cx + inner, cy + k), (cx + inner, cy));
+    path
 }
 
 fn circle_path(center: (f64, f64), radius: f64) -> kurbo::BezPath {
@@ -254,6 +281,34 @@ pub fn build_refine_scene<P: Painter>(
     p.set_color(0x33EC_5A93);
     for (x, y, r) in strokes {
         p.fill_rect(Rect::new(x - r, y - r, x + r, y + r));
+    }
+}
+
+/// S9 精修：棋盘格 + 抠图（等比居中）+ 画笔光标
+pub fn build_refine_fit<P: Painter>(
+    p: &mut P,
+    cut: &ImageHandle,
+    cursor: Option<(f64, f64, f64)>,
+    erase: bool,
+    target_w: f64,
+    target_h: f64,
+    theme: &Theme,
+) {
+    let w = cut.width();
+    let h = cut.height();
+    let scale = (target_w / w).min(target_h / h);
+    let dx = (target_w - w * scale) * 0.5;
+    let dy = (target_h - h * scale) * 0.5;
+    let tr = Affine::translate((dx, dy)).then_scale(scale);
+
+    draw_checkerboard(p, target_w, target_h, (target_w / 18.0).max(8.0), theme);
+    p.draw_image(cut, tr);
+
+    if let Some((cx, cy, r)) = cursor {
+        if r > 0.5 {
+            p.set_color(if erase { theme.pink } else { 0xFF2F_B89B });
+            p.fill_ring((cx, cy), r, 2.5);
+        }
     }
 }
 

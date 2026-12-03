@@ -151,6 +151,8 @@ cargo run --release -p cherry-render --example bench
 | `nativeInit(w,h)` | 建 Vulkan(WGPU) device + `Renderer`（Rgba8UnormSrgb 离屏目标） |
 | `nativeSetImages(photo, cut)` | 上传两张图为纹理（`queue.write_texture`），持有 `TextureBindings` 引用 |
 | `nativeRenderBytes(frac)` | 渲染一帧 → 读回 RGBA 字节（行已去 256 对齐 padding） |
+| `nativeUpdateCut(px,w,h)` | S9 精修换笔后只重传抠图纹理 |
+| `nativeRenderRefineBytes(cx,cy,r,erase)` | S9 精修一帧：棋盘格 + 抠图 + 画笔圆环（`fill_ring` 用反向内圆挖空） |
 | `nativeResize(w,h)` / `nativeRelease()` | 重建目标 / 释放 |
 
 Kotlin 侧 `com.changebg.render.VelloPreview` 把字节转 `Bitmap` 交给 Compose `Image`，失败自动回落到
@@ -161,8 +163,11 @@ Kotlin 侧 `com.changebg.render.VelloPreview` 把字节转 `Bitmap` 交给 Compo
 SurfaceView 只给出黑底（`setZOrderMediaOverlay` 也一样）。定位是帧没有进入窗口合成，排查成本高；
 编辑器只在拖动/换底时重绘，离屏渲染 + 回读更稳，也顺带保住了 Compose 的圆角裁剪与徽标叠层。
 
-真机实测（OPPO PFJM10 / Adreno 642L / Vulkan，996×1327 画布）：**每帧 10–14 ms**（含 readback），
-拖动分割线流畅；首次 init + 上传两张 1067×600 纹理约 40 ms。
+Kotlin 侧用 `Channel.CONFLATED` 收敛重绘请求（拖动时只画最新一帧，抬手一定补画最后一帧），
+笔刷仍直接改 `Bitmap`，改完再重传纹理，保证屏幕与导出像素一致。
+
+真机实测（OPPO PFJM10 / Adreno 642L / Vulkan，996×1327 画布）：编辑器每帧 **10–14 ms**、精修每帧
+**5–9 ms**（含 readback + 纹理重传），拖动分割线与画笔都跟手；首次 init + 上传两张 1067×600 纹理约 40 ms。
 
 ## 许可
 

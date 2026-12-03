@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.sp
 import com.changebg.core.CherryState
 import com.changebg.render.VelloNative
 import com.changebg.render.VelloPreview
+import com.changebg.render.VelloRefine
 import com.changebg.core.ImageUtils
 import com.changebg.core.ModelKind
 import com.changebg.core.Route
@@ -569,6 +570,7 @@ fun RefineScreen(state: CherryState, onBack: () -> Unit) {
             val bmp = working
             if (bmp != null) {
                 val ratio = bmp.width.toFloat() / bmp.height
+                var gpuOk by remember(bmp) { mutableStateOf(VelloNative.loaded) }
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -593,22 +595,33 @@ fun RefineScreen(state: CherryState, onBack: () -> Unit) {
                             )
                         },
                 ) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        drawIntoCanvas { cb ->
-                            cb.nativeCanvas.drawBitmap(
-                                bmp,
-                                null,
-                                android.graphics.Rect(0, 0, size.width.toInt(), size.height.toInt()),
-                                android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG),
-                            )
-                        }
-                        touch?.let { p ->
-                            drawCircle(
-                                color = if (state.eraseMode) Pink.copy(alpha = .55f) else MintInk.copy(alpha = .55f),
-                                radius = state.brushSize * 60f,
-                                center = p,
-                                style = Stroke(width = 2.5f),
-                            )
+                    if (gpuOk) {
+                        VelloRefine(
+                            cut = bmp,
+                            rev = version,
+                            cursor = touch,
+                            radiusPx = state.brushSize * 60f,
+                            erase = state.eraseMode,
+                            modifier = Modifier.fillMaxSize(),
+                        ) { gpuOk = false }
+                    } else {
+                        Canvas(Modifier.fillMaxSize()) {
+                            drawIntoCanvas { cb ->
+                                cb.nativeCanvas.drawBitmap(
+                                    bmp,
+                                    null,
+                                    android.graphics.Rect(0, 0, size.width.toInt(), size.height.toInt()),
+                                    android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG),
+                                )
+                            }
+                            touch?.let { p ->
+                                drawCircle(
+                                    color = if (state.eraseMode) Pink.copy(alpha = .55f) else MintInk.copy(alpha = .55f),
+                                    radius = state.brushSize * 60f,
+                                    center = p,
+                                    style = Stroke(width = 2.5f),
+                                )
+                            }
                         }
                     }
                 }

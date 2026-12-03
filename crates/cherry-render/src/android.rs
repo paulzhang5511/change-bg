@@ -14,7 +14,7 @@ use jni::JNIEnv;
 
 use vello_gpu::{RenderOptions, RenderTarget, RenderTargetConfig, Renderer, Scene, TextureBindings};
 
-use crate::{build_editor_fit, ImageHandle, Theme};
+use crate::{build_editor_fit, build_refine_fit, ImageHandle, Theme};
 
 struct GpuCanvas {
     device: wgpu::Device,
@@ -222,8 +222,23 @@ fn render_pixels(frac: f32) -> Result<Vec<u8>, String> {
     let canvas = guard.as_mut().ok_or("尚未 init")?;
     let assets_guard = ASSETS.lock().unwrap();
     let assets = assets_guard.as_ref().ok_or("尚未 setImages")?;
-
     let (width, height, format) = (canvas.width, canvas.height, canvas.format);
+    let pixels = render_canvas(canvas, assets, width, height, format, |scene, w, h| {
+        build_editor_fit(scene, &assets.photo, &assets.cut, frac as f64, w, h, &Theme::default());
+    })?;
+    log::info!("render {}x{} frac={frac:.2} 用时 {:.1}ms", width, height, started.elapsed().as_secs_f64() * 1000.0);
+    Ok(pixels)
+}
+
+fn render_canvas(
+    canvas: &mut GpuCanvas,
+    assets: &Assets,
+    width: u32,
+    height: u32,
+    format: wgpu::TextureFormat,
+    build: impl FnOnce(&mut Scene, f64, f64),
+) -> Result<Vec<u8>, String> {
+    let started = std::time::Instant::now();
     let texture = canvas.device.create_texture(&wgpu::TextureDescriptor {
         label: Some("cherry-target"),
         size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
@@ -237,7 +252,7 @@ fn render_pixels(frac: f32) -> Result<Vec<u8>, String> {
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
 
     let mut scene = Scene::new(width as u16, height as u16);
-    build_editor_fit(&mut scene, &assets.photo, &assets.cut, frac as f64, width as f64, height as f64, &Theme::default());
+    build(&mut scene, width as f64, height as f64);
 
     let mut encoder = canvas.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("cherry") });
     let mut bindings = TextureBindings::new();
@@ -285,6 +300,71 @@ fn render_pixels(frac: f32) -> Result<Vec<u8>, String> {
     }
     drop(mapped);
     buffer.unmap();
-    log::info!("render {}x{} frac={frac:.2} 用时 {:.1}ms", width, height, started.elapsed().as_secs_f64() * 1000.0);
+    let _ = started;
     Ok(rgba)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_changebg_render_VelloNative_nativeUpdateCut(
+    mut env: JNIEnv,
+    _class: JClass,
+    cut: JByteArray,
+    cw: jint,
+    ch: jint,
+) -> jboolean {
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let cut_bytes = from_byte_array(&mut env, &cut).ok_or("读取字节数组失败")?;
+        let mut guard = CANVAS.lock().unwrap();
+        let canvas = guard.as_mut().ok_or("尚未 init")?;
+        let (handle, view) =
+            upload_texture(&canvas.device, &canvas.queue, &cut_bytes, cw as u32, ch as u32, 2, true)?;
+        let mut assets_guard = ASSETS.lock().unwrap();
+        let assets = assets_guard.as_mut().ok_or("尚未 setImages")?;
+        assets.cut = handle;
+        assets.views[1] = view;
+        Ok::<(), String>(())
+    }));
+    match result {
+        Ok(Ok(())) => jni::sys::JNI_TRUE,
+        Ok(Err(e)) => {
+            log::error!("updateCut 失败: {e}");
+            jni::sys::JNI_FALSE
+        }
+        Err(_) => jni::sys::JNI_FALSE,
+    }
+}
+
+/// S9 精修：棋盘格 + 抠图 + 画笔光标，光标坐标在图片像素空间
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_changebg_render_VelloNative_nativeRenderRefineBytes<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    cx: jfloat,
+    cy: jfloat,
+    radius: jfloat,
+    erase: jboolean,
+) -> JByteArray<'a> {
+    let started = std::time::Instant::now();
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let mut guard = CANVAS.lock().unwrap();
+        let canvas = guard.as_mut().ok_or("尚未 init")?;
+        let assets_guard = ASSETS.lock().unwrap();
+        let assets = assets_guard.as_ref().ok_or("尚未 setImages")?;
+        let (width, height, format) = (canvas.width, canvas.height, canvas.format);
+        let cursor = if radius > 0.5 { Some((cx as f64, cy as f64, radius as f64)) } else { None };
+        render_canvas(canvas, assets, width, height, format, |scene, w, h| {
+            build_refine_fit(scene, &assets.cut, cursor, erase != 0, w, h, &Theme::default());
+        })
+    }));
+    match result {
+        Ok(Ok(bytes)) => {
+            log::info!("refine {}px 用时 {:.1}ms", radius as i32, started.elapsed().as_secs_f64() * 1000.0);
+            env.byte_array_from_slice(&bytes).unwrap_or_default()
+        }
+        Ok(Err(e)) => {
+            log::error!("refine 失败: {e}");
+            JByteArray::default()
+        }
+        Err(_) => JByteArray::default(),
+    }
 }
