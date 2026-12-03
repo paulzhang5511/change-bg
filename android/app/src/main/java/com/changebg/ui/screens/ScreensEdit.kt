@@ -74,6 +74,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.changebg.core.CherryState
+import com.changebg.render.VelloNative
+import com.changebg.render.VelloPreview
 import com.changebg.core.ImageUtils
 import com.changebg.core.ModelKind
 import com.changebg.core.Route
@@ -257,19 +259,12 @@ fun EditorScreen(
                         .padding(vertical = 6.dp)
                         .clip(RoundedCornerShape(18.dp))
                         .checkerboard(9.dp)
-                        .border(1.dp, Line, RoundedCornerShape(18.dp))
-                        .pointerInput(Unit) {
-                            detectDragGestures(
-                                onDragStart = { dragTo = true },
-                                onDragEnd = { dragTo = false },
-                                onDragCancel = { dragTo = false },
-                                onDrag = { change, _ ->
-                                    compare = (change.position.x / size.width).coerceIn(0.08f, 0.92f)
-                                },
-                            )
-                        },
+                        .border(1.dp, Line, RoundedCornerShape(18.dp)),
                 ) {
-                    Canvas(Modifier.fillMaxSize()) {
+                    var gpuOk by remember(cut, src) { mutableStateOf(VelloNative.loaded) }
+                    if (gpuOk) {
+                        VelloPreview(src, cut, compare, Modifier.fillMaxSize()) { gpuOk = false }
+                    } else Canvas(Modifier.fillMaxSize()) {
                         val frac = compare
                         drawIntoCanvas { canvas ->
                             val nc = canvas.nativeCanvas
@@ -302,6 +297,18 @@ fun EditorScreen(
                         drawCircle(Pink, radius = 15f, center = knob, style = Stroke(width = 0f))
                         drawCircle(Pink, radius = 6f, center = knob)
                     }
+                    Box(
+                        Modifier.fillMaxSize().pointerInput(Unit) {
+                            detectDragGestures(
+                                onDragStart = { dragTo = true },
+                                onDragEnd = { dragTo = false },
+                                onDragCancel = { dragTo = false },
+                                onDrag = { change, _ ->
+                                    compare = (change.position.x / size.width).coerceIn(0.08f, 0.92f)
+                                },
+                            )
+                        },
+                    )
                     BadgeLabel("原图", Color.White, Ink2, Modifier.align(Alignment.TopStart).padding(8.dp))
                     BadgeLabel("抠图后", Pink, Color.White, Modifier.align(Alignment.TopEnd).padding(8.dp))
                 }

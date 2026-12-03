@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use cherry_render::{build_editor_scene, pixmap_from_rgba, Theme};
+use cherry_render::{build_editor_scene, pixmap_from_rgba, ImageHandle, Theme};
 use vello_cpu::{PixmapMut, RenderContext, Resources};
 
 fn load_rgba(path: &str) -> (Vec<u8>, u32, u32) {
@@ -26,7 +26,7 @@ fn main() {
 
     let (w, h) = (cw, ch);
     let mut ctx = RenderContext::new(w as u16, h as u16);
-    build_editor_scene(&mut ctx, &photo, &cut, 0.34, &Theme::default());
+    build_editor_scene(&mut ctx, &ImageHandle::pixmap(photo), &ImageHandle::pixmap(cut), 0.34, &Theme::default());
 
     let mut buf = vec![0u8; (w * h * 4) as usize];
     {

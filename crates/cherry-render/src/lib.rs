@@ -8,18 +8,48 @@
 
 pub use vello_gpu::{kurbo, peniko};
 
+#[cfg(target_os = "android")]
+pub mod android;
+
 use std::sync::Arc;
 
 use vello_gpu::kurbo::{Affine, Rect};
 use vello_gpu::peniko::{Color, ImageAlphaType, ImageSampler};
 use vello_gpu::PixelMetadata;
-use vello_gpu::{Image, ImageSource, Pixmap};
+use vello_gpu::{Image, ImageSource, Pixmap, TextureId, TextureRegion};
+
+/// 图片句柄：CPU 直接吃 `Pixmap`；GPU 必须用已上传的纹理（vello GPU 不支持 pixmap 源）
+#[derive(Clone)]
+pub enum ImageHandle {
+    Pixmap(Arc<Pixmap>),
+    Texture { id: u32, width: u32, height: u32, transparent: bool },
+}
+
+impl ImageHandle {
+    pub fn pixmap(p: Arc<Pixmap>) -> Self {
+        ImageHandle::Pixmap(p)
+    }
+
+    pub fn width(&self) -> f64 {
+        match self {
+            ImageHandle::Pixmap(p) => p.width() as f64,
+            ImageHandle::Texture { width, .. } => *width as f64,
+        }
+    }
+
+    pub fn height(&self) -> f64 {
+        match self {
+            ImageHandle::Pixmap(p) => p.height() as f64,
+            ImageHandle::Texture { height, .. } => *height as f64,
+        }
+    }
+}
 
 /// 抽象画布：GPU（vello_gpu::Scene）与 CPU（vello_cpu::RenderContext）都实现它
 pub trait Painter {
     fn set_color(&mut self, argb: u32);
     fn fill_rect(&mut self, rect: Rect);
-    fn draw_image(&mut self, img: &Pixmap, transform: Affine);
+    fn draw_image(&mut self, img: &ImageHandle, transform: Affine);
     fn clip_rect(&mut self, rect: Rect);
     fn pop_clip(&mut self);
     fn fill_circle(&mut self, center: (f64, f64), radius: f64);
@@ -34,14 +64,16 @@ impl Painter for vello_gpu::Scene {
         vello_gpu::Scene::fill_rect(self, &rect);
     }
 
-    fn draw_image(&mut self, img: &Pixmap, transform: Affine) {
-        let brush = Image {
-            image: ImageSource::Pixmap(Arc::new(img.clone())),
-            sampler: ImageSampler::default(),
+    fn draw_image(&mut self, img: &ImageHandle, transform: Affine) {
+        let source = match img {
+            ImageHandle::Pixmap(p) => ImageSource::Pixmap(Arc::new((**p).clone())),
+            ImageHandle::Texture { id, transparent, .. } => {
+                ImageSource::external_texture(TextureId(*id as u64), TextureRegion::Full, *transparent)
+            }
         };
-        self.set_paint(brush);
+        self.set_paint(Image { image: source, sampler: ImageSampler::default() });
         self.set_transform(transform);
-        vello_gpu::Scene::fill_rect(self, &Rect::new(0.0, 0.0, img.width() as f64, img.height() as f64));
+        vello_gpu::Scene::fill_rect(self, &Rect::new(0.0, 0.0, img.width(), img.height()));
         self.reset_transform();
     }
 
@@ -68,14 +100,18 @@ impl Painter for vello_cpu::RenderContext {
         vello_cpu::RenderContext::fill_rect(self, &rect);
     }
 
-    fn draw_image(&mut self, img: &Pixmap, transform: Affine) {
+    fn draw_image(&mut self, img: &ImageHandle, transform: Affine) {
+        let ImageHandle::Pixmap(p) = img else {
+            // CPU 兜底路径只接受 Pixmap；纹理句柄说明调用方选错了后端
+            return;
+        };
         let brush = Image {
-            image: ImageSource::Pixmap(Arc::new(img.clone())),
+            image: ImageSource::Pixmap(Arc::new((**p).clone())),
             sampler: ImageSampler::default(),
         };
         self.set_paint(brush);
         self.set_transform(transform);
-        vello_cpu::RenderContext::fill_rect(self, &Rect::new(0.0, 0.0, img.width() as f64, img.height() as f64));
+        vello_cpu::RenderContext::fill_rect(self, &Rect::new(0.0, 0.0, img.width(), img.height()));
         self.reset_transform();
     }
 
@@ -174,13 +210,13 @@ pub fn draw_checkerboard<P: Painter>(p: &mut P, w: f64, h: f64, cell: f64, theme
 /// S6 预览：棋盘格 + 抠图 + 左半原图对照 + 分割线与把手
 pub fn build_editor_scene<P: Painter>(
     p: &mut P,
-    photo: &Pixmap,
-    cut: &Pixmap,
+    photo: &ImageHandle,
+    cut: &ImageHandle,
     frac: f64,
     theme: &Theme,
 ) {
-    let w = cut.width() as f64;
-    let h = cut.height() as f64;
+    let w = cut.width();
+    let h = cut.height();
     draw_checkerboard(p, w, h, 9.0, theme);
 
     p.draw_image(cut, Affine::IDENTITY);
@@ -207,18 +243,58 @@ pub fn build_editor_scene<P: Painter>(
 /// S9 精修：抠图 + 笔刷圆点（`strokes` 为画布坐标 (x, y, radius)）
 pub fn build_refine_scene<P: Painter>(
     p: &mut P,
-    cut: &Pixmap,
+    cut: &ImageHandle,
     strokes: &[(f64, f64, f64)],
     theme: &Theme,
 ) {
-    let w = cut.width() as f64;
-    let h = cut.height() as f64;
+    let w = cut.width();
+    let h = cut.height();
     draw_checkerboard(p, w, h, 9.0, theme);
     p.draw_image(cut, Affine::IDENTITY);
     p.set_color(0x33EC_5A93);
     for (x, y, r) in strokes {
         p.fill_rect(Rect::new(x - r, y - r, x + r, y + r));
     }
+}
+
+/// 适配 Surface 尺寸的 S6 预览：图片等比居中（letterbox），棋盘格铺满整个 Surface
+pub fn build_editor_fit<P: Painter>(
+    p: &mut P,
+    photo: &ImageHandle,
+    cut: &ImageHandle,
+    frac: f64,
+    target_w: f64,
+    target_h: f64,
+    theme: &Theme,
+) {
+    let w = cut.width() as f64;
+    let h = cut.height() as f64;
+    let scale = (target_w / w).min(target_h / h);
+    let dx = (target_w - w * scale) * 0.5;
+    let dy = (target_h - h * scale) * 0.5;
+    let tr = Affine::translate((dx, dy)).then_scale(scale);
+
+    // 棋盘格尺寸跟着画布宽度走，避免窄屏上密到看不见（约 1/18 宽）
+    draw_checkerboard(p, target_w, target_h, (target_w / 18.0).max(8.0), theme);
+
+    p.draw_image(cut, tr);
+
+    let split = dx + w * scale * frac.clamp(0.0, 1.0);
+    p.clip_rect(Rect::new(dx, dy, split, dy + h * scale));
+    p.draw_image(photo, tr);
+    p.pop_clip();
+
+    // 分割线贯穿整个预览区（与 Compose 实现一致），把手落在垂直中点
+    p.set_color(0xFFFF_FFFF);
+    p.fill_rect(Rect::new(split - 1.2, 0.0, split + 1.2, target_h));
+
+    let (cx, cy) = (split, target_h * 0.5);
+    p.set_color(theme.pink);
+    p.fill_circle((cx, cy), 17.0);
+    p.set_color(0xFFFF_FFFF);
+    p.fill_circle((cx, cy), 14.0);
+    p.set_color(theme.pink);
+    p.fill_circle((cx, cy), 6.5);
 }
 
 #[cfg(test)]
@@ -232,7 +308,7 @@ mod tests {
         let cut = pixmap_from_rgba(vec![128; 200 * 120 * 4], 200, 120, true);
 
         let mut ctx = RenderContext::new(200, 120);
-        build_editor_scene(&mut ctx, &photo, &cut, 0.34, &Theme::default());
+        build_editor_scene(&mut ctx, &ImageHandle::pixmap(photo), &ImageHandle::pixmap(cut), 0.34, &Theme::default());
 
         let mut resources = Resources::new();
         let mut buf = vec![0u8; 200 * 120 * 4];

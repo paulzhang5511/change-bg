@@ -136,8 +136,33 @@ cargo run --release -p cherry-render --example bench
 
 - `vello_gpu 0.4` 与旧版差异：`Renderer::new(device, queue, config)`、`render(..., RenderOptions)`，
   `Scene` 改成 `set_paint(...)` + `fill_path/fill_rect` 状态式绘制；
-- 图片用 `ImageSource::Pixmap`（像素随 scene 上传，无需 `TextureBindings` 管线），避免额外纹理管理；
-- 需要 `full_image_support` 才能做图片采样；`blurred_rounded_rect`/`gradient_sweep` 等可按需裁剪包体。
+- 需要 `full_image_support` 才能做图片采样；`blurred_rounded_rect`/`gradient_sweep` 等可按需裁剪包体；
+- **`ImageSource::Pixmap` 只支持 CPU 后端**：vello_gpu 传 pixmap 会 panic
+  `pixmap image sources are not supported by Vello GPU`，GPU 侧必须
+  `ImageSource::external_texture(TextureId(id), TextureRegion::Full, may_have_transparency)`
+  并在 render 时往 `TextureBindings` 里塞对应 `wgpu::TextureView`。
+
+### Android 接入：JNI 离屏渲染 + 读回
+
+`crates/cherry-render/src/android.rs` 把同一份场景接到 App：
+
+| JNI | 作用 |
+|---|---|
+| `nativeInit(w,h)` | 建 Vulkan(WGPU) device + `Renderer`（Rgba8UnormSrgb 离屏目标） |
+| `nativeSetImages(photo, cut)` | 上传两张图为纹理（`queue.write_texture`），持有 `TextureBindings` 引用 |
+| `nativeRenderBytes(frac)` | 渲染一帧 → 读回 RGBA 字节（行已去 256 对齐 padding） |
+| `nativeResize(w,h)` / `nativeRelease()` | 重建目标 / 释放 |
+
+Kotlin 侧 `com.changebg.render.VelloPreview` 把字节转 `Bitmap` 交给 Compose `Image`，失败自动回落到
+原来的 Compose `Canvas` 绘制（`onFail → gpuOk=false`）。
+
+为什么不用 SurfaceView/TextureView 直接上屏：两种容器都试过，`nativeRender` 每帧成功返回、
+无 wgpu validation 错误、无 panic，但画面上永远看不到内容（连"整屏纯粉"调试帧也不可见），
+SurfaceView 只给出黑底（`setZOrderMediaOverlay` 也一样）。定位是帧没有进入窗口合成，排查成本高；
+编辑器只在拖动/换底时重绘，离屏渲染 + 回读更稳，也顺带保住了 Compose 的圆角裁剪与徽标叠层。
+
+真机实测（OPPO PFJM10 / Adreno 642L / Vulkan，996×1327 画布）：**每帧 10–14 ms**（含 readback），
+拖动分割线流畅；首次 init + 上传两张 1067×600 纹理约 40 ms。
 
 ## 许可
 

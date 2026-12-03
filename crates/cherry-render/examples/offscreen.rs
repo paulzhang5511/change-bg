@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use cherry_render::{build_editor_scene, pixmap_from_rgba, Theme};
+use cherry_render::{build_editor_scene, pixmap_from_rgba, ImageHandle, Theme};
 use vello_gpu::{RenderOptions, RenderTarget, RenderTargetConfig, Renderer, Scene, TextureBindings};
 
 fn load_rgba(path: &str) -> (Vec<u8>, u32, u32) {
@@ -30,7 +30,7 @@ fn main() {
     let format = wgpu::TextureFormat::Rgba8UnormSrgb;
 
     let mut scene = Scene::new(width as u16, height as u16);
-    build_editor_scene(&mut scene, &photo, &cut, 0.34, &Theme::default());
+    build_editor_scene(&mut scene, &ImageHandle::pixmap(photo), &ImageHandle::pixmap(cut), 0.34, &Theme::default());
     // 额外的校验图层：整图右移 0 像素铺一次（确保图片编码路径被真实走到）
 
     let pixels = pollster::block_on(render_offscreen(scene, width, height, format));
