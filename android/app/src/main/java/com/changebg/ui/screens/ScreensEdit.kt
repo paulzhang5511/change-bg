@@ -52,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -582,6 +583,10 @@ fun RefineScreen(state: CherryState, onBack: () -> Unit) {
     var working by remember { mutableStateOf(originalCut?.copy(Bitmap.Config.ARGB_8888, true)) }
     var version by remember { mutableIntStateOf(0) }
     var touch by remember { mutableStateOf<Offset?>(null) }
+    // 撤销/重做：每一笔落笔前存一份快照，最多保留 8 步（1067×600 ≈ 2.5MB/份）
+    val undoStack = remember { mutableStateListOf<Bitmap>() }
+    val redoStack = remember { mutableStateListOf<Bitmap>() }
+    fun snapshot(bmp: Bitmap): Bitmap = bmp.copy(Bitmap.Config.ARGB_8888, false)
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
         CherryAppBar(title = "边缘精修", onBack = onBack) {
@@ -605,6 +610,11 @@ fun RefineScreen(state: CherryState, onBack: () -> Unit) {
                         .pointerInput(state.eraseMode, state.brushSize, bmp) {
                             detectDragGestures(
                                 onDragStart = { pos ->
+                                    working?.let {
+                                        undoStack.add(snapshot(it))
+                                        if (undoStack.size > 8) undoStack.removeAt(0)
+                                        redoStack.clear()
+                                    }
                                     touch = pos
                                     paintAt(bmp, originalCut, pos.x, pos.y, size.width.toFloat(), state)
                                     version++
@@ -663,14 +673,30 @@ fun RefineScreen(state: CherryState, onBack: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     PillChip("撤销", onClick = {
-                        originalCut?.let {
-                            working = it.copy(Bitmap.Config.ARGB_8888, true)
-                            version++
+                        working?.let { current ->
+                            if (undoStack.isNotEmpty()) {
+                                redoStack.add(snapshot(current))
+                                working = undoStack.removeAt(undoStack.size - 1).copy(Bitmap.Config.ARGB_8888, true)
+                                version++
+                            }
                         }
                     })
-                    PillChip("重做")
+                    PillChip("重做", onClick = {
+                        working?.let { current ->
+                            if (redoStack.isNotEmpty()) {
+                                undoStack.add(snapshot(current))
+                                working = redoStack.removeAt(redoStack.size - 1).copy(Bitmap.Config.ARGB_8888, true)
+                                version++
+                            }
+                        }
+                    })
                     PillChip("重置全部", onClick = {
                         originalCut?.let {
+                            working?.let { current ->
+                                undoStack.add(snapshot(current))
+                                if (undoStack.size > 8) undoStack.removeAt(0)
+                                redoStack.clear()
+                            }
                             working = it.copy(Bitmap.Config.ARGB_8888, true)
                             version++
                         }
