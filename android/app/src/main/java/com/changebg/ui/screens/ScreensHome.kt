@@ -292,91 +292,81 @@ fun PickerScreen(
             PillChip(if (multi) "已选 ${selected.size}" else "多选", selected = multi, onClick = { multi = !multi; selected = emptySet() })
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
+            var cat by remember { mutableStateOf(0) }
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                PillChip("全部", selected = true)
-                PillChip("人像")
-                PillChip("商品")
-                PillChip("截图")
-                PillChip("相机")
+                listOf("全部", "人像", "风景").forEachIndexed { i, label ->
+                    PillChip(label, selected = cat == i, onClick = { cat = i })
+                }
             }
             Spacer(Modifier.height(12.dp))
-            Text("今天", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Ink3)
+            Text("今天 · 内置样例", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Ink3)
             Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                val first = samples.getOrNull(0)
-                GridCell(
-                    bmp = first?.second,
-                    selected = first != null && selected.contains(first.first),
-                    multi = multi,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    if (first != null) {
-                        if (multi) {
-                            selected = if (selected.contains(first.first)) selected - first.first else selected + first.first
-                        } else onStartProcess(first.second, first.first)
-                    }
-                }
-                val second = samples.getOrNull(1)
-                GridCell(
-                    bmp = second?.second,
-                    selected = second != null && selected.contains(second.first),
-                    multi = multi,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    if (second != null) {
-                        if (multi) {
-                            selected = if (selected.contains(second.first)) selected - second.first else selected + second.first
-                        } else onStartProcess(second.second, second.first)
-                    }
-                }
-                // 系统相册导入格
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .aspectRatio(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFFFFE5A0), Color(0xFFFFC2D4))))
-                        .clickable { onPickGallery() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Rounded.PhotoLibrary, null, tint = Color.White, modifier = Modifier.size(22.dp))
-                        Spacer(Modifier.height(4.dp))
-                        Text("系统相册", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    }
+            val visible = samples.filter {
+                when (cat) {
+                    1 -> it.first.contains("人像") || it.first.contains("职业照")
+                    2 -> it.first.contains("风景")
+                    else -> true
                 }
             }
-            Spacer(Modifier.height(7.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                val third = samples.getOrNull(2)
-                GridCell(
-                    bmp = third?.second,
-                    selected = third != null && selected.contains(third.first),
-                    multi = multi,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    if (third != null) {
-                        if (multi) {
-                            selected = if (selected.contains(third.first)) selected - third.first else selected + third.first
-                        } else onStartProcess(third.second, third.first)
+            // 样例 + 系统相册 + 拍照，按 3 列排布
+            val slots: List<Any?> = visible.map { it as Any? } + listOf("album", "camera")
+            slots.chunked(3).forEach { rowItems ->
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    rowItems.forEach { slot ->
+                        when (slot) {
+                            null -> Box(Modifier.weight(1f).aspectRatio(1f))
+                            is Pair<*, *> -> {
+                                @Suppress("UNCHECKED_CAST")
+                                val p = slot as Pair<String, android.graphics.Bitmap>
+                                GridCell(
+                                    bmp = p.second,
+                                    selected = selected.contains(p.first),
+                                    multi = multi,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    if (multi) {
+                                        selected = if (selected.contains(p.first)) selected - p.first else selected + p.first
+                                    } else onStartProcess(p.second, p.first)
+                                }
+                            }
+                            "album" -> Box(
+                                Modifier
+                                    .weight(1f)
+                                    .aspectRatio(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Brush.linearGradient(listOf(Color(0xFFFFE5A0), Color(0xFFFFC2D4))))
+                                    .clickable { onPickGallery() },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(Icons.Rounded.PhotoLibrary, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                                    Spacer(Modifier.height(4.dp))
+                                    Text("系统相册", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                }
+                            }
+                            "camera" -> Box(
+                                Modifier
+                                    .weight(1f)
+                                    .aspectRatio(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Brush.linearGradient(listOf(Color(0xFFB8E6D9), Color(0xFFA9D9F5))))
+                                    .clickable { onPickCamera() },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(Icons.Rounded.CameraAlt, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                    Spacer(Modifier.height(4.dp))
+                                    Text("拍照", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                }
+                            }
+                            else -> Box(Modifier.weight(1f).aspectRatio(1f))
+                        }
+                    }
+                    repeat((3 - rowItems.size).coerceAtLeast(0)) {
+                        Box(Modifier.weight(1f).aspectRatio(1f))
                     }
                 }
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .aspectRatio(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFFB8E6D9), Color(0xFFA9D9F5))))
-                        .clickable { onPickCamera() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Rounded.CameraAlt, null, tint = Color.White, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.height(4.dp))
-                        Text("拍照", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    }
-                }
-                Box(Modifier.weight(1f).aspectRatio(1f))
+                Spacer(Modifier.height(7.dp))
             }
 
             if (state.works.isNotEmpty()) {
@@ -430,7 +420,7 @@ fun PickerScreen(
                         onStartBatch(chosen.map { uriOfAsset(state.appContext, it.second) })
                     })
             } else {
-                GradientButton("抠图", icon = Icons.Rounded.ContentCut, height = 34.dp, onClick = onPickGallery)
+                GradientButton("相册选图", icon = Icons.Rounded.ContentCut, height = 34.dp, onClick = onPickGallery)
             }
         }
         Spacer(Modifier.height(10.dp))

@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -236,10 +239,19 @@ private fun BatchRow(item: BatchItem, index: Int) {
 @Composable
 fun WorksScreen(state: CherryState, onBack: () -> Unit, onOpen: (com.changebg.core.Work) -> Unit, onOpenSettings: () -> Unit = {}) {
     var filter by remember { mutableStateOf(0) }
+    var listMode by remember { mutableStateOf(false) }
+    var clearOpen by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<com.changebg.core.Work?>(null) }
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding()) {
         CherryAppBar(title = "我的作品", leftAlign = true) {
-            IconCircle(Icons.Rounded.Dataset, size = 32.dp)
-            IconCircle(Icons.Rounded.Delete, size = 32.dp, onClick = { state.say("长按作品可删除") })
+            IconCircle(
+                Icons.Rounded.Dataset, size = 32.dp,
+                tint = if (listMode) PinkDeep else Ink3,
+                onClick = { listMode = !listMode; state.say(if (listMode) "已切换为列表视图" else "已切换为网格视图") },
+            )
+            IconCircle(Icons.Rounded.Delete, size = 32.dp, onClick = {
+                if (state.works.isEmpty()) state.say("还没有作品") else clearOpen = true
+            })
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -263,14 +275,21 @@ fun WorksScreen(state: CherryState, onBack: () -> Unit, onOpen: (com.changebg.co
                     2 -> state.works.filter { it.bgColor != null }
                     else -> state.works
                 }
-                filtered.chunked(2).forEach { pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        pair.forEach { work ->
-                            WorkCell(work, Modifier.weight(1f)) { onOpen(work) }
-                        }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                if (listMode) {
+                    filtered.forEach { work ->
+                        WorkRow(work, onOpen = { onOpen(work) }, onDelete = { pendingDelete = work })
+                        Spacer(Modifier.height(8.dp))
                     }
-                    Spacer(Modifier.height(10.dp))
+                } else {
+                    filtered.chunked(2).forEach { pair ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            pair.forEach { work ->
+                                WorkCell(work, Modifier.weight(1f), onClick = { onOpen(work) }, onLongClick = { pendingDelete = work })
+                            }
+                            if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                        Spacer(Modifier.height(10.dp))
+                    }
                 }
             }
             Spacer(Modifier.height(14.dp))
@@ -280,17 +299,101 @@ fun WorksScreen(state: CherryState, onBack: () -> Unit, onOpen: (com.changebg.co
             if (i == 2) onOpenSettings()
         })
     }
+
+    if (clearOpen) {
+        ConfirmDialog(
+            title = "清空全部作品？",
+            body = "会删除 ${state.works.size} 个作品记录与本地文件，无法恢复。",
+            confirm = "清空",
+            onDismiss = { clearOpen = false },
+            onConfirm = { state.clearWorks(); clearOpen = false; state.say("已清空作品") },
+        )
+    }
+    pendingDelete?.let { work ->
+        ConfirmDialog(
+            title = "删除这个作品？",
+            body = "${work.title} · ${work.timeLabel}",
+            confirm = "删除",
+            onDismiss = { pendingDelete = null },
+            onConfirm = { state.deleteWork(work); pendingDelete = null; state.say("已删除") },
+        )
+    }
 }
 
 @Composable
-private fun WorkCell(work: com.changebg.core.Work, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun ConfirmDialog(
+    title: String,
+    body: String,
+    confirm: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).padding(16.dp),
+        ) {
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+            Spacer(Modifier.height(6.dp))
+            Text(body, fontSize = 11.sp, color = Ink3, lineHeight = 16.sp)
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillChip("取消", selected = false, modifier = Modifier.weight(1f), onClick = onDismiss)
+                PillChip(confirm, selected = true, modifier = Modifier.weight(1f), onClick = onConfirm)
+            }
+        }
+    }
+}
+
+@Composable
+private fun WorkRow(
+    work: com.changebg.core.Work,
+    onOpen: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var bmp by remember(work.id) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(work.id) {
+        bmp = withContext(Dispatchers.IO) { runCatching { ImageUtils.loadFile(work.cutPath, 240) }.getOrNull() }
+    }
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(Card)
+            .border(1.dp, Line, RoundedCornerShape(14.dp))
+            .clickable { onOpen() }
+            .padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(52.dp).clip(RoundedCornerShape(10.dp))
+                .then(if (work.bgColor != null) Modifier.background(Color(work.bgColor!!)) else Modifier.checkerboard(6.dp)),
+        ) { bmp?.let { Image(it.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) } }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(work.title, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Ink)
+            Text("${work.timeLabel} · ${work.typeLabel}", fontSize = 10.sp, color = Ink3)
+        }
+        IconCircle(Icons.Rounded.Delete, size = 30.dp, tint = PinkDeep, onClick = onDelete)
+    }
+}
+
+@Composable
+private fun WorkCell(
+    work: com.changebg.core.Work,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit = {},
+) {
     var bmp by remember(work.id) { mutableStateOf<android.graphics.Bitmap?>(null) }
     LaunchedEffect(work.id) {
         bmp = withContext(Dispatchers.IO) {
             runCatching { ImageUtils.loadFile(work.cutPath, 420) }.getOrNull()
         }
     }
-    Column(modifier.clickable { onClick() }) {
+    Column(
+        modifier.pointerInput(work.id) {
+            detectTapGestures(onTap = { onClick() }, onLongPress = { onLongClick() })
+        },
+    ) {
         Box(
             Modifier
                 .fillMaxWidth()
@@ -309,6 +412,7 @@ private fun WorkCell(work: com.changebg.core.Work, modifier: Modifier = Modifier
 /** S13 设置 */
 @Composable
 fun SettingsScreen(state: CherryState, onBack: () -> Unit, onOpenWorks: () -> Unit = {}, onOpenHome: () -> Unit = onBack) {
+    var privacyOpen by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding()) {
         CherryAppBar(title = "设置", leftAlign = true)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
@@ -373,6 +477,7 @@ fun SettingsScreen(state: CherryState, onBack: () -> Unit, onOpenWorks: () -> Un
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
+                    .clickable { privacyOpen = true }
                     .background(MintPale)
                     .border(1.dp, MintLine, RoundedCornerShape(14.dp))
                     .padding(12.dp),
@@ -408,6 +513,27 @@ fun SettingsScreen(state: CherryState, onBack: () -> Unit, onOpenWorks: () -> Un
             if (i == 1) onOpenWorks()
             if (i == 0) onOpenHome()
         })
+    }
+
+    if (privacyOpen) {
+        Dialog(onDismissRequest = { privacyOpen = false }) {
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).padding(16.dp),
+            ) {
+                Text("隐私与开源许可", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "· 抠图、换背景、证件照、批量全部在手机本地计算，不上传任何照片。\n" +
+                        "· 应用不申请网络权限，卸载即清除全部数据。\n" +
+                        "· 不需要账号，也不含统计 SDK 与广告 SDK。\n" +
+                        "· 推理引擎：ONNX Runtime（MIT）。抠图模型：BiRefNet / RMBG（MIT / Apache-2.0，可商用）。\n" +
+                        "· 渲染：vello_cpu 0.4（Apache-2.0 / MIT）。",
+                    fontSize = 11.sp, color = Ink2, lineHeight = 18.sp,
+                )
+                Spacer(Modifier.height(14.dp))
+                PillChip("知道了", selected = true, modifier = Modifier.fillMaxWidth(), onClick = { privacyOpen = false })
+            }
+        }
     }
 }
 

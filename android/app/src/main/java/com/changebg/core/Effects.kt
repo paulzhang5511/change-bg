@@ -228,6 +228,49 @@ object Effects {
      * 智能笔：只在"边缘带"上擦除。
      * 命中条件：笔刷半径内，像素或 3×3 邻域存在半透明/透明像素（即离边缘足够近）。
      */
+    /**
+     * 颜色去污（防白边）：半透明边缘像素的 RGB 会被原背景（白/灰）污染，
+     * 换底后会出现一圈白边。这里把边缘像素的 RGB 拉向邻近最不透明像素，
+     * alpha 保持不变，等于把“白边”换成主体自身的颜色。
+     */
+    fun decontaminate(cut: Bitmap): Bitmap {
+        val w = cut.width; val h = cut.height
+        val out = cut.copy(Bitmap.Config.ARGB_8888, true)
+        val px = IntArray(w * h)
+        out.getPixels(px, 0, w, 0, 0, w, h)
+        val src = px.copyOf()
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                val c = src[y * w + x]
+                val a = c ushr 24
+                if (a == 0 || a >= 250) continue
+                var bestA = a
+                var bestC = 0
+                for (dy in -1..1) {
+                    val yy = y + dy
+                    if (yy < 0 || yy >= h) continue
+                    for (dx in -1..1) {
+                        val xx = x + dx
+                        if (xx < 0 || xx >= w) continue
+                        val n = src[yy * w + xx]
+                        val na = n ushr 24
+                        if (na > bestA) { bestA = na; bestC = n }
+                    }
+                }
+                if (bestC != 0) {
+                    val t = (a / 255f).coerceIn(0f, 1f)       // 越透明，越按邻居色回填
+                    val mix = 1f - t * t                       // 边缘越淡改动越大
+                    val r = ((c shr 16 and 0xFF) * (1 - mix) + (bestC shr 16 and 0xFF) * mix).toInt()
+                    val g = ((c shr 8 and 0xFF) * (1 - mix) + (bestC shr 8 and 0xFF) * mix).toInt()
+                    val b = ((c and 0xFF) * (1 - mix) + (bestC and 0xFF) * mix).toInt()
+                    px[y * w + x] = (a shl 24) or (r shl 16) or (g shl 8) or b
+                }
+            }
+        }
+        out.setPixels(px, 0, w, 0, 0, w, h)
+        return out
+    }
+
     fun smartErase(cut: Bitmap, cx: Float, cy: Float, radius: Float) {
         val left = (cx - radius).toInt().coerceAtLeast(0)
         val top = (cy - radius).toInt().coerceAtLeast(0)

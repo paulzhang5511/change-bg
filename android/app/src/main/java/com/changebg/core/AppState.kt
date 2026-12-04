@@ -69,6 +69,7 @@ class CherryState(val appContext: Context) {
     var brushSize by mutableStateOf(0.44f)
     var eraseMode by mutableStateOf(true)
     var smartMode by mutableStateOf(false)
+    var defringe by mutableStateOf(true)
 
     // 证件照：选图后直达证件照页
     var pendingIdPhoto by mutableStateOf(false)
@@ -187,6 +188,7 @@ class CherryState(val appContext: Context) {
                 sourceLabel = work.title
                 modelKind = ModelKind.entries.firstOrNull { it.id == work.kindId } ?: ModelKind.FAST
                 bgColor = work.bgColor ?: 0xFFF8C8DC.toInt()
+                resetEditHistory()
                 route = Route.Editor
             }
         }
@@ -196,6 +198,7 @@ class CherryState(val appContext: Context) {
         original = null
         cutout = null
         edited = null
+        resetEditHistory()
         progress = 0f
         stageText = "准备中"
         running = false
@@ -210,6 +213,46 @@ class CherryState(val appContext: Context) {
     fun deleteWork(work: Work) {
         WorksRepo.remove(appContext, work)
         works = WorksRepo.load(appContext)
+    }
+
+    fun clearWorks() {
+        works.forEach { runCatching { java.io.File(it.cutPath).delete() } }
+        WorksRepo.clear(appContext)
+        works = emptyList()
+    }
+
+    // ---- 编辑器撤销 / 重做（作用于 edited 成品）----
+    var canUndo by mutableStateOf(false)
+    var canRedo by mutableStateOf(false)
+    private val undoStack = mutableListOf<Bitmap?>()
+    private val redoStack = mutableListOf<Bitmap?>()
+
+    fun pushEdit() {
+        undoStack.add(edited)
+        if (undoStack.size > 8) undoStack.removeAt(0)
+        redoStack.clear()
+        canUndo = true
+        canRedo = false
+    }
+
+    fun undoEdit() {
+        if (undoStack.isEmpty()) return
+        redoStack.add(edited)
+        edited = undoStack.removeAt(undoStack.size - 1)
+        canUndo = undoStack.isNotEmpty()
+        canRedo = true
+    }
+
+    fun redoEdit() {
+        if (redoStack.isEmpty()) return
+        undoStack.add(edited)
+        edited = redoStack.removeAt(redoStack.size - 1)
+        canRedo = redoStack.isNotEmpty()
+        canUndo = true
+    }
+
+    fun resetEditHistory() {
+        undoStack.clear(); redoStack.clear(); canUndo = false; canRedo = false
     }
 
     fun downloadModel(kind: ModelKind) {

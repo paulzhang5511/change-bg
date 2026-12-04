@@ -247,14 +247,24 @@ fun EditorScreen(
         "editor cut=${cut?.width}x${cut?.height} src=${src?.width}x${src?.height} edited=${state.edited != null}",
     )
     var compare by remember { mutableStateOf(0.34f) }
+    var compareOn by remember { mutableStateOf(true) }
+    var checkerOn by remember { mutableStateOf(true) }
     var dragTo by remember { mutableStateOf(false) }
     var cropOpen by remember { mutableStateOf(false) }
     var shadowOpen by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
         CherryAppBar(title = "编辑结果", onBack = onBack) {
-            IconCircle(Icons.Rounded.Undo, size = 32.dp)
-            IconCircle(Icons.Rounded.Redo, size = 32.dp)
+            IconCircle(
+                Icons.Rounded.Undo,
+                onClick = { if (!state.canUndo) state.say("还没有可撤销的操作") else state.undoEdit() },
+                size = 32.dp, tint = if (state.canUndo) PinkDeep else Ink3,
+            )
+            IconCircle(
+                Icons.Rounded.Redo,
+                onClick = { if (!state.canRedo) state.say("没有可重做的操作") else state.redoEdit() },
+                size = 32.dp, tint = if (state.canRedo) PinkDeep else Ink3,
+            )
         }
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             if (cut != null && src != null) {
@@ -264,12 +274,19 @@ fun EditorScreen(
                         .weight(1f)
                         .padding(vertical = 6.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .checkerboard(9.dp)
+                        .then(if (checkerOn) Modifier.checkerboard(9.dp) else Modifier.background(Card))
                         .border(1.dp, Line, RoundedCornerShape(18.dp)),
                 ) {
                     var gpuOk by remember(cut, src) { mutableStateOf(VelloNative.loaded) }
-                    if (gpuOk) {
-                        VelloPreview(src, cut, compare, Modifier.fillMaxSize()) { gpuOk = false }
+                    if (gpuOk && checkerOn) {
+                        VelloPreview(src, cut, if (compareOn) compare else 1f, Modifier.fillMaxSize()) { gpuOk = false }
+                    } else if (!checkerOn) {
+                        // 关掉棋盘格：直接用 Compose 展示透明抠图（白底预览）
+                        Image(
+                            cut.asImageBitmap(), null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     } else Canvas(Modifier.fillMaxSize()) {
                         val frac = compare
                         drawIntoCanvas { canvas ->
@@ -303,7 +320,7 @@ fun EditorScreen(
                         drawCircle(Pink, radius = 15f, center = knob, style = Stroke(width = 0f))
                         drawCircle(Pink, radius = 6f, center = knob)
                     }
-                    Box(
+                    if (compareOn && checkerOn) Box(
                         Modifier.fillMaxSize().pointerInput(Unit) {
                             detectDragGestures(
                                 onDragStart = { dragTo = true },
@@ -315,11 +332,13 @@ fun EditorScreen(
                             )
                         },
                     )
-                    BadgeLabel("原图", Color.White, Ink2, Modifier.align(Alignment.TopStart).padding(8.dp))
-                    BadgeLabel("抠图后", Pink, Color.White, Modifier.align(Alignment.TopEnd).padding(8.dp))
+                    if (compareOn) {
+                        BadgeLabel("原图", Color.White, Ink2, Modifier.align(Alignment.TopStart).padding(8.dp))
+                        BadgeLabel("抠图后", Pink, Color.White, Modifier.align(Alignment.TopEnd).padding(8.dp))
+                    }
                 }
                 Text(
-                    "拖动分割线对比前后效果",
+                    if (compareOn) "拖动分割线对比前后效果" else "左右对比已关闭 · 只看抠图结果",
                     fontSize = 10.5.sp, color = Ink3,
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                     textAlign = TextAlign.Center,
@@ -329,8 +348,8 @@ fun EditorScreen(
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                IconPill("对比", Icons.Rounded.Visibility, selected = true)
-                PillChip("棋盘格", selected = true)
+                IconPill("对比", Icons.Rounded.Visibility, selected = compareOn, onClick = { compareOn = !compareOn })
+                PillChip("棋盘格", selected = checkerOn, onClick = { checkerOn = !checkerOn })
                 PillChip("纯色预览", onClick = onBgColor)
             }
             Spacer(Modifier.height(12.dp))
@@ -365,6 +384,7 @@ fun EditorScreen(
             if (base != null) {
                 val cropped = runCatching { com.changebg.core.Effects.cropToAspect(base, ratio) }.getOrNull()
                 if (cropped != null) {
+                    state.pushEdit()
                     state.cutout = cropped
                     state.edited = null
                     state.say("已裁剪为 $label")
@@ -380,6 +400,7 @@ fun EditorScreen(
                 val base = state.cutout
                 if (base != null) {
                     val radius = base.width * 0.02f + 4f
+                    state.pushEdit()
                     state.edited = com.changebg.core.Effects.addShadow(
                         base, radius, base.height * offset, strength,
                     )
@@ -388,6 +409,7 @@ fun EditorScreen(
             },
             onRemove = {
                 shadowOpen = false
+                state.pushEdit()
                 state.edited = null
                 state.say("已移除投影")
             },
@@ -499,15 +521,36 @@ fun BgColorScreen(state: CherryState, onBack: () -> Unit, onPickImage: () -> Uni
                 LabelRow("边缘羽化", "${feather.toInt()} px")
                 SoftSlider(feather / 12f, onValueChange = { feather = it * 12f; state.feather = feather.toInt() })
                 Spacer(Modifier.height(6.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("颜色去污（防白边）", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Ink2)
-                    Text("开 ●", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = MintInk)
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { state.defringe = !state.defringe }
+                        .padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("颜色去污（防白边）", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Ink2)
+                        Text(
+                            if (state.defringe) "开：换底时沿边缘回填主体色，减少白边" else "关：直接合成，边缘保留原像素",
+                            fontSize = 9.5.sp, color = Ink3,
+                        )
+                    }
+                    Text(
+                        if (state.defringe) "开 ●" else "关 ○",
+                        fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold,
+                        color = if (state.defringe) MintInk else Ink3,
+                    )
                 }
             }
             Spacer(Modifier.height(16.dp))
         }
         GradientButton("应用背景", modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), onClick = {
-            state.cutout?.let { state.edited = ImageUtils.compositeOnColor(it, state.bgColor) }
+            state.cutout?.let {
+                state.pushEdit()
+                val base = if (state.defringe) com.changebg.core.Effects.decontaminate(it) else it
+                state.edited = ImageUtils.compositeOnColor(base, state.bgColor)
+            }
             onApply()
         })
     }
@@ -678,7 +721,11 @@ fun BgImageScreen(state: CherryState, onBack: () -> Unit, onPickGallery: () -> U
         GradientButton("应用背景", modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), onClick = {
             bgBitmap?.let { bg ->
                 state.bgImage = bg
-                state.cutout?.let { state.edited = ImageUtils.compositeOnImage(it, bg, blur * 24f) }
+                state.cutout?.let {
+                    state.pushEdit()
+                    val base = if (state.defringe) com.changebg.core.Effects.decontaminate(it) else it
+                    state.edited = ImageUtils.compositeOnImage(base, bg, blur * 24f)
+                }
             }
             onApply()
         })

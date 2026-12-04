@@ -107,6 +107,10 @@ object WorksRepo {
         return work
     }
 
+    fun clear(context: Context) {
+        persist(context, emptyList())
+    }
+
     fun remove(context: Context, work: Work) {
         File(work.cutPath).delete()
         persist(context, load(context).filterNot { it.id == work.id })
