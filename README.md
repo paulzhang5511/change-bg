@@ -123,6 +123,10 @@ cargo run -p cherry-render --example cpu_preview -- design/assets/portrait.jpg d
 cargo run -p cherry-render --example offscreen
 # 不同画布尺寸的 CPU 光栅化耗时
 cargo run --release -p cherry-render --example bench
+# 预览像素回归（S6/S8/S9 三张基准图，CPU 后端跑，无需 GPU）
+cargo test -p cherry-render --test golden
+# 布局/配色改动后刷新基准
+CHERRY_GOLDEN_REFRESH=1 cargo test -p cherry-render --test golden
 ```
 
 实测（本机 2015 款 Intel Iris Pro / macOS）：
