@@ -87,8 +87,6 @@ class CherryState(val appContext: Context) {
     var defaultKind by mutableStateOf(
         ModelKind.entries.firstOrNull { it.id == prefs.getString("default_kind", "u2netp") } ?: ModelKind.FAST
     )
-    var downloading by mutableStateOf<String?>(null)
-    var downloadProgress by mutableStateOf(0f)
     var modelReady by mutableStateOf(mapOf(ModelKind.FAST to true))
 
     // 提示
@@ -253,30 +251,6 @@ class CherryState(val appContext: Context) {
 
     fun resetEditHistory() {
         undoStack.clear(); redoStack.clear(); canUndo = false; canRedo = false
-    }
-
-    fun downloadModel(kind: ModelKind) {
-        if (downloading != null) return
-        downloading = kind.id
-        downloadProgress = 0f
-        scope.launch(Dispatchers.IO) {
-            val target = java.io.File(Engine.modelsDir(appContext), "${kind.id}.onnx")
-            val tmp = java.io.File(Engine.modelsDir(appContext), "${kind.id}.part")
-            val ok = Engine.download(kind, tmp) { p ->
-                scope.launch(Dispatchers.Main) { downloadProgress = p }
-            }
-            if (ok && tmp.length() > 1024 * 1024) {
-                tmp.renameTo(target)
-            } else {
-                tmp.delete()
-            }
-            withContext(Dispatchers.Main) {
-                downloading = null
-                downloadProgress = 0f
-                refreshModelReady()
-                say(if (ok) "模型已就绪：${kind.title}" else "下载失败，请检查网络后重试")
-            }
-        }
     }
 
     /** 批量：顺序处理队列，逐张更新状态。 */

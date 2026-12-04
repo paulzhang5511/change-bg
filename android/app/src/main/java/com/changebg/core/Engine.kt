@@ -7,21 +7,18 @@ import android.os.Build
 import com.changebg.ChangeBg
 import java.io.File
 import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * 模型规格。体积/许可与 PC 端 README 一致：
  *  - 快速档 u2netp：4.4MB，随 APK 打包，秒级
- *  - 均衡档 birefnet-lite：214MB，按需下载（MIT）
- *  - 高清档 birefnet：930MB，按需下载（MIT）
+ *  - 均衡档 birefnet-lite：214MB，离线导入（MIT）
+ *  - 高清档 birefnet：930MB，离线导入（MIT）
  */
 enum class ModelKind(
     val id: String,
     val title: String,
     val desc: String,
     val assetName: String?,
-    val downloadUrl: String?,
     val approxSize: String,
 ) {
     FAST(
@@ -29,15 +26,13 @@ enum class ModelKind(
         title = "快速档 U2Netp",
         desc = "4.4 MB · 秒级 · 简单背景",
         assetName = "models/u2netp.onnx",
-        downloadUrl = null,
         approxSize = "4.4 MB",
     ),
     BALANCED(
         id = "birefnet-lite",
         title = "均衡档 BiRefNet-lite",
-        desc = "214 MB · 已下载",
+        desc = "214 MB · 均衡精度",
         assetName = null,
-        downloadUrl = "https://hf-mirror.com/onnx-community/BiRefNet_lite-ONNX/resolve/main/onnx/model.onnx",
         approxSize = "214 MB",
     ),
     QUALITY(
@@ -45,7 +40,6 @@ enum class ModelKind(
         title = "高清档 BiRefNet",
         desc = "930 MB · 复杂背景发丝最佳",
         assetName = null,
-        downloadUrl = "https://hf-mirror.com/onnx-community/BiRefNet-ONNX/resolve/main/onnx/model.onnx",
         approxSize = "930 MB",
     )
 }
@@ -78,10 +72,11 @@ object Engine {
         }
     }
 
+    /** 模型目录放在应用外部私有目录，可用 adb push 或文件管理器放入，全程不联网。 */
     fun modelsDir(context: Context): File =
-        File(context.filesDir, "models").apply { mkdirs() }
+        File(context.getExternalFilesDir(null) ?: context.filesDir, "models").apply { mkdirs() }
 
-    /** 返回模型文件的绝对路径；快速档从 assets 释放，其余读取已下载文件。 */
+    /** 返回模型文件的绝对路径；快速档从 assets 释放，其余读取已导入文件。 */
     fun modelPath(context: Context, kind: ModelKind): File? {
         val out = File(modelsDir(context), "${kind.id}.onnx")
         if (out.exists() && out.length() > 1024 * 1024) return out
@@ -97,7 +92,7 @@ object Engine {
         }
     }
 
-    /** 模型是否可用（已下载/已释放）。 */
+    /** 模型是否可用（已导入/已释放）。 */
     fun isModelAvailable(context: Context, kind: ModelKind): Boolean {
         val f = File(modelsDir(context), "${kind.id}.onnx")
         return (f.exists() && f.length() > 1024 * 1024) || kind.assetName != null
@@ -144,37 +139,6 @@ object Engine {
         inFile.delete()
         outFile.delete()
         return result
-    }
-
-    /** 下载模型（无进度回调版本留给设置页调用，带简单进度回调）。 */
-    fun download(kind: ModelKind, target: File, onProgress: (Float) -> Unit): Boolean {
-        val url = kind.downloadUrl ?: return false
-        return try {
-            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 15_000
-                readTimeout = 30_000
-                instanceFollowRedirects = true
-            }
-            conn.inputStream.use { input ->
-                val total = conn.contentLengthLong.takeIf { it > 0 } ?: -1L
-                FileOutputStream(target).use { fos ->
-                    val buf = ByteArray(1 shl 15)
-                    var read: Int
-                    var done = 0L
-                    while (input.read(buf).also { read = it } > 0) {
-                        fos.write(buf, 0, read)
-                        done += read
-                        if (total > 0) onProgress((done.toFloat() / total).coerceIn(0f, 1f))
-                    }
-                }
-            }
-            conn.disconnect()
-            true
-        } catch (t: Throwable) {
-            lastError = t.message
-            target.delete()
-            false
-        }
     }
 
     fun deviceSummary(): String = "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}"

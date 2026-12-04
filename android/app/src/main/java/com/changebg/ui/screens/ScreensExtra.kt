@@ -413,6 +413,8 @@ private fun WorkCell(
 @Composable
 fun SettingsScreen(state: CherryState, onBack: () -> Unit, onOpenWorks: () -> Unit = {}, onOpenHome: () -> Unit = onBack) {
     var privacyOpen by remember { mutableStateOf(false) }
+    var importKind by remember { mutableStateOf<ModelKind?>(null) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding()) {
         CherryAppBar(title = "设置", leftAlign = true)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
@@ -424,9 +426,7 @@ fun SettingsScreen(state: CherryState, onBack: () -> Unit, onOpenWorks: () -> Un
                         kind = kind,
                         ready = state.modelReady[kind] == true,
                         isDefault = state.defaultKind == kind,
-                        downloading = state.downloading == kind.id,
-                        progress = state.downloadProgress,
-                        onDownload = { state.downloadModel(kind) },
+                        onImport = { importKind = kind },
                         onSetDefault = { state.useModel(kind) },
                     )
                     if (i < ModelKind.entries.size - 1) {
@@ -515,6 +515,38 @@ fun SettingsScreen(state: CherryState, onBack: () -> Unit, onOpenWorks: () -> Un
         })
     }
 
+    importKind?.let { kind ->
+        val dir = com.changebg.core.Engine.modelsDir(ctx)
+        Dialog(onDismissRequest = { importKind = null }) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).padding(16.dp)) {
+                Text("导入${kind.title}", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "本应用不申请网络权限，模型需手动放入手机（${kind.approxSize}）。\n" +
+                        "1. 下载 ${kind.id}.onnx（MIT 许可）\n" +
+                        "2. 放到下面这个目录，文件名保持 ${kind.id}.onnx\n" +
+                        "3. 点「检查目录」，就绪后即可设为默认",
+                    fontSize = 11.sp, color = Ink2, lineHeight = 18.sp,
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    dir.absolutePath,
+                    fontSize = 10.sp, color = PinkDeep,
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(PinkPale).padding(9.dp),
+                )
+                Spacer(Modifier.height(12.dp))
+                PillChip("检查目录", onClick = {
+                    state.refreshModelReady()
+                    val ok = state.modelReady[kind] == true
+                    state.say(if (ok) "已导入：${kind.title}" else "目录里还没找到 ${kind.id}.onnx")
+                    if (ok) importKind = null
+                }, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                PillChip("关闭", onClick = { importKind = null }, modifier = Modifier.fillMaxWidth())
+            }
+        }
+    }
+
     if (privacyOpen) {
         Dialog(onDismissRequest = { privacyOpen = false }) {
             Column(
@@ -542,9 +574,7 @@ private fun ModelRow(
     kind: ModelKind,
     ready: Boolean,
     isDefault: Boolean,
-    downloading: Boolean,
-    progress: Float,
-    onDownload: () -> Unit,
+    onImport: () -> Unit,
     onSetDefault: () -> Unit,
 ) {
     val tintBg = when (kind) {
@@ -570,15 +600,14 @@ private fun ModelRow(
         Column(Modifier.weight(1f)) {
             Text(kind.title, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             Text(
-                if (downloading) "下载中 ${(progress * 100).toInt()}%" else if (ready) kind.desc else "${kind.approxSize} · 未下载",
+                if (ready) kind.desc else "${kind.approxSize} · 未导入",
                 fontSize = 10.sp, color = Ink3,
             )
         }
         when {
-            downloading -> PillChip("${(progress * 100).toInt()}%", selected = true)
             isDefault -> PillChip("默认 ✓", selected = true)
             ready -> PillChip("设默认", onClick = onSetDefault)
-            else -> PillChip("下载", selected = true, onClick = onDownload)
+            else -> PillChip("导入", onClick = onImport)
         }
     }
 }

@@ -171,7 +171,7 @@ fun ProcessingScreen(state: CherryState, onCancel: () -> Unit, onDone: () -> Uni
             }
             Spacer(Modifier.height(14.dp))
             SoftCard {
-                LabelRow("发丝级分割", if (state.running) "预计 2 秒" else "已完成")
+                LabelRow("发丝级分割", if (state.running) "本地推理中" else "已完成")
                 Spacer(Modifier.height(6.dp))
                 SoftSlider(value = state.progress.coerceIn(0.02f, 1f), onValueChange = {})
                 Spacer(Modifier.height(8.dp))
@@ -220,7 +220,7 @@ fun ProcessingScreen(state: CherryState, onCancel: () -> Unit, onDone: () -> Uni
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "复杂背景 / 长发建议高清档；首次使用高清档需在设置页下载模型。",
+                "复杂背景 / 长发建议高清档；高清档需在设置页「导入」模型（本应用不联网）。",
                 fontSize = 10.5.sp, color = Ink3, lineHeight = 16.sp,
             )
             Spacer(Modifier.weight(1f))
