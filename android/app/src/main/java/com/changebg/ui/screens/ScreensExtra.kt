@@ -58,6 +58,7 @@ import com.changebg.ui.components.CherryAppBar
 import com.changebg.ui.components.CherryTabBar
 import com.changebg.ui.components.GradientButton
 import com.changebg.ui.components.IconCircle
+import com.changebg.ui.components.LabelRow
 import com.changebg.ui.components.PillChip
 import com.changebg.ui.components.SoftButton
 import com.changebg.ui.components.SoftCard
@@ -342,6 +343,15 @@ fun SettingsScreen(state: CherryState, onBack: () -> Unit, onOpenWorks: () -> Un
                     Text("无网络权限也可完整使用 · 查看开源许可", fontSize = 10.sp, color = Color(0xFF5FA98B))
                 }
                 Icon(Icons.Rounded.ArrowBackIosNew, null, tint = Color(0xFF5FA98B), modifier = Modifier.size(14.dp))
+            }
+            Spacer(Modifier.height(12.dp))
+            SoftCard {
+                LabelRow("GPU 画布", if (com.changebg.render.VelloStats.lastMs > 0f) "${"%.1f".format(com.changebg.render.VelloStats.lastMs)} ms / 帧" else "未渲染")
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "vello 0.4 · wgpu 30 · Vulkan 离屏渲染 + 回读；已绘制 ${com.changebg.render.VelloStats.frames} 帧",
+                    fontSize = 10.sp, color = Ink3, lineHeight = 15.sp,
+                )
             }
             Spacer(Modifier.height(12.dp))
             Text(

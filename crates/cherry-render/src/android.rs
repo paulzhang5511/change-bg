@@ -33,6 +33,8 @@ struct Assets {
 }
 
 static CANVAS: Mutex<Option<GpuCanvas>> = Mutex::new(None);
+/// 最近一帧渲染耗时（微秒），给 App 侧做性能埋点
+static LAST_MICROS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static ASSETS: Mutex<Option<Assets>> = Mutex::new(None);
 
 fn from_byte_array(env: &mut JNIEnv, arr: &JByteArray) -> Option<Vec<u8>> {
@@ -300,7 +302,7 @@ fn render_canvas(
     }
     drop(mapped);
     buffer.unmap();
-    let _ = started;
+    LAST_MICROS.store(started.elapsed().as_micros() as u64, std::sync::atomic::Ordering::Relaxed);
     Ok(rgba)
 }
 
@@ -397,4 +399,10 @@ pub extern "system" fn Java_com_changebg_render_VelloNative_nativeRenderBgBytes<
         }
         Err(_) => JByteArray::default(),
     }
+}
+
+/// 最近一帧渲染耗时（毫秒，含 readback）
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_changebg_render_VelloNative_nativeLastRenderMs(_env: JNIEnv, _class: JClass) -> jfloat {
+    LAST_MICROS.load(std::sync::atomic::Ordering::Relaxed) as f32 / 1000.0
 }

@@ -174,6 +174,9 @@ Kotlin 侧用 `Channel.CONFLATED` 收敛重绘请求（拖动时只画最新一�
 真机实测（OPPO PFJM10 / Adreno 642L / Vulkan，996×1327 画布）：编辑器每帧 **10–14 ms**、精修每帧
 **5–9 ms**（含 readback + 纹理重传），拖动分割线与画笔都跟手；首次 init + 上传两张 1067×600 纹理约 40 ms。
 
+渲染耗时埋点：Rust 侧 `LAST_MICROS` 记录每帧（含 readback）耗时，`nativeLastRenderMs()` 暴露给 Kotlin，
+设置页「GPU 画布」卡片显示最近一帧毫秒数与累计帧数（真机 996×1327 编辑页实测 11–14 ms）。
+
 S9 精修的「撤销 / 重做 / 重置全部」用 8 步位图快照实现（每笔落笔前存一份 1067×600 ARGB，
 约 2.5MB/份），撤销后 `working` 换新 Bitmap，vello 画布随之重建并重传纹理，屏幕与导出保持一致。
 

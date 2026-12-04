@@ -22,6 +22,18 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import java.nio.ByteBuffer
 
+/** 渲染性能埋点（设置页展示，不参与布局） */
+object VelloStats {
+    @Volatile var lastMs: Float = 0f
+    @Volatile var frames: Int = 0
+
+    fun record() {
+        if (!VelloNative.loaded) return
+        lastMs = runCatching { VelloNative.nativeLastRenderMs() }.getOrDefault(0f)
+        frames++
+    }
+}
+
 /** vello_gpu 渲染器（Rust 侧 crates/cherry-render/src/android.rs，日志 tag CherryVello） */
 object VelloNative {
     val loaded: Boolean = runCatching { System.loadLibrary("cherry_render") }.isSuccess
@@ -33,6 +45,7 @@ object VelloNative {
     external fun nativeUpdateCut(cut: ByteArray, cw: Int, ch: Int): Boolean
     external fun nativeRenderRefineBytes(cx: Float, cy: Float, radius: Float, erase: Boolean): ByteArray?
     external fun nativeRenderBgBytes(argb: Int, useImage: Boolean, bright: Float): ByteArray?
+    external fun nativeLastRenderMs(): Float
     external fun nativeRelease()
 }
 
@@ -95,7 +108,10 @@ fun VelloPreview(
                     }
                 } else null
             }
-            if (pixels != null) frame = pixels
+            if (pixels != null) {
+                frame = pixels
+                VelloStats.record()
+            }
         }
     }
 
@@ -160,7 +176,10 @@ fun VelloRefine(
                     }
                 } else null
             }
-            if (pixels != null) frame = pixels
+            if (pixels != null) {
+                frame = pixels
+                VelloStats.record()
+            }
         }
     }
 
@@ -238,7 +257,10 @@ fun VelloBg(
                     }
                 } else null
             }
-            if (pixels != null) frame = pixels
+            if (pixels != null) {
+                frame = pixels
+                VelloStats.record()
+            }
         }
     }
 
