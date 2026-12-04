@@ -194,7 +194,7 @@ fun HomeScreen(
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Rounded.Add, null, tint = Ink3, modifier = Modifier.size(20.dp))
-                        Text("新建", fontSize = 10.sp, color = Ink3)
+                        Text("新建", fontSize = 11.sp, color = Ink3)
                     }
                 }
             }
@@ -250,7 +250,7 @@ private fun QuickEntry(
         }
         Spacer(Modifier.height(7.dp))
         Text(title, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-        Text(sub, fontSize = 10.sp, color = Ink3)
+        Text(sub, fontSize = 11.sp, color = Ink3)
     }
 }
 
@@ -341,7 +341,7 @@ fun PickerScreen(
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Icon(Icons.Rounded.PhotoLibrary, null, tint = Color.White, modifier = Modifier.size(22.dp))
                                     Spacer(Modifier.height(4.dp))
-                                    Text("系统相册", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                    Text("系统相册", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                 }
                             }
                             "camera" -> Box(
@@ -356,7 +356,7 @@ fun PickerScreen(
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Icon(Icons.Rounded.CameraAlt, null, tint = Color.White, modifier = Modifier.size(20.dp))
                                     Spacer(Modifier.height(4.dp))
-                                    Text("拍照", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                    Text("拍照", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                 }
                             }
                             else -> Box(Modifier.weight(1f).aspectRatio(1f))

@@ -125,7 +125,7 @@ fun IdPhotoScreen(state: CherryState, onBack: () -> Unit, onPickGallery: () -> U
             }
             Text(
                 "${spec.w} × ${spec.h} px · ${spec.note} · 头顶留白 8.5%，人物占画面 70%",
-                fontSize = 10.sp, color = Ink3,
+                fontSize = 11.sp, color = Ink3,
                 modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(12.dp))
@@ -155,7 +155,7 @@ fun IdPhotoScreen(state: CherryState, onBack: () -> Unit, onPickGallery: () -> U
                         ) {
                             Box(Modifier.size(14.dp).clip(RoundedCornerShape(5.dp)).background(Color(pair.second)).border(1.dp, Line, RoundedCornerShape(5.dp)))
                             Spacer(Modifier.width(5.dp))
-                            Text(pair.first, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = if (i == bgIndex) PinkDeep else Ink2)
+                            Text(pair.first, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (i == bgIndex) PinkDeep else Ink2)
                         }
                     }
                 }
@@ -166,7 +166,7 @@ fun IdPhotoScreen(state: CherryState, onBack: () -> Unit, onPickGallery: () -> U
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "生成后可保存单张，或用「排版」拼到 6 寸相纸（1800×1200）一次冲印 8 张。",
-                    fontSize = 10.5.sp, color = Ink3, lineHeight = 16.sp,
+                    fontSize = 11.sp, color = Ink3, lineHeight = 16.sp,
                 )
                 Spacer(Modifier.height(9.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -229,7 +229,7 @@ fun CropDialog(onDismiss: () -> Unit, onApply: (Float, String) -> Unit) {
         ) {
             Text("裁剪画布", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             Spacer(Modifier.height(4.dp))
-            Text("围绕人物中心裁切，透明区域不会被裁掉", fontSize = 10.5.sp, color = Ink3)
+            Text("围绕人物中心裁切，透明区域不会被裁掉", fontSize = 11.sp, color = Ink3)
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 ratios.forEachIndexed { i, pair ->
@@ -256,7 +256,7 @@ fun ShadowDialog(onDismiss: () -> Unit, onApply: (Float, Float, Float) -> Unit, 
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).padding(16.dp)) {
             Text("智能投影", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             Spacer(Modifier.height(4.dp))
-            Text("在人物后方加一层柔和投影，导出时一并烘焙", fontSize = 10.5.sp, color = Ink3)
+            Text("在人物后方加一层柔和投影，导出时一并烘焙", fontSize = 11.sp, color = Ink3)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 listOf("轻" to 0.28f, "中" to 0.45f, "重" to 0.68f).forEach { pair ->
@@ -360,7 +360,7 @@ fun HsvPickDialog(initial: Color, onDismiss: () -> Unit, onPick: (Color) -> Unit
                     fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Ink2,
                 )
                 Spacer(Modifier.weight(1f))
-                Text("纯本地 · 无网络", fontSize = 10.sp, color = Ink3)
+                Text("纯本地 · 无网络", fontSize = 11.sp, color = Ink3)
             }
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

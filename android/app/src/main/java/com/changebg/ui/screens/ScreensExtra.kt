@@ -137,7 +137,7 @@ fun BatchScreen(
                         Spacer(Modifier.width(8.dp))
                         Text(
                             if (state.batchBgImage == null) "选择一张背景图，全部照片统一套用" else "已选择背景图 · 点击可更换",
-                            fontSize = 10.5.sp, color = Ink3,
+                            fontSize = 11.sp, color = Ink3,
                         )
                     }
                 }
@@ -155,7 +155,7 @@ fun BatchScreen(
                 )
                 Text(
                     if (state.batchRunning) "本地处理中 · 可继续使用其他功能" else "点击右下角开始，或继续添加图片",
-                    fontSize = 10.5.sp, color = Ink3,
+                    fontSize = 11.sp, color = Ink3,
                 )
             }
             Spacer(Modifier.height(10.dp))
@@ -370,7 +370,7 @@ private fun WorkRow(
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(work.title, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Ink)
-            Text("${work.timeLabel} · ${work.typeLabel}", fontSize = 10.sp, color = Ink3)
+            Text("${work.timeLabel} · ${work.typeLabel}", fontSize = 11.sp, color = Ink3)
         }
         IconCircle(Icons.Rounded.Delete, size = 30.dp, tint = PinkDeep, onClick = onDelete)
     }
@@ -405,7 +405,7 @@ private fun WorkCell(
             bmp?.let { Image(it.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
         }
         Text(work.title, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(top = 6.dp))
-        Text("${work.timeLabel} · ${work.typeLabel}", fontSize = 10.sp, color = Ink3)
+        Text("${work.timeLabel} · ${work.typeLabel}", fontSize = 11.sp, color = Ink3)
     }
 }
 
@@ -464,7 +464,7 @@ fun SettingsScreen(state: CherryState, onBack: () -> Unit, onOpenWorks: () -> Un
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "当前：${com.changebg.ui.theme.themeById(state.themeId).title} · 全部浅色，无深色块",
-                    fontSize = 10.sp, color = Ink3,
+                    fontSize = 11.sp, color = Ink3,
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -487,7 +487,7 @@ fun SettingsScreen(state: CherryState, onBack: () -> Unit, onOpenWorks: () -> Un
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text("隐私说明", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF2E7D5F))
-                    Text("无网络权限也可完整使用 · 查看开源许可", fontSize = 10.sp, color = Color(0xFF5FA98B))
+                    Text("无网络权限也可完整使用 · 查看开源许可", fontSize = 11.sp, color = Color(0xFF5FA98B))
                 }
                 Icon(Icons.Rounded.ArrowBackIosNew, null, tint = Color(0xFF5FA98B), modifier = Modifier.size(14.dp))
             }
@@ -497,13 +497,13 @@ fun SettingsScreen(state: CherryState, onBack: () -> Unit, onOpenWorks: () -> Un
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "vello_cpu 0.4 纯 CPU 光栅化（场景 + 光栅复用缓冲）；已绘制 ${com.changebg.render.VelloStats.frames} 帧",
-                    fontSize = 10.sp, color = Ink3, lineHeight = 15.sp,
+                    fontSize = 11.sp, color = Ink3, lineHeight = 15.sp,
                 )
             }
             Spacer(Modifier.height(12.dp))
             Text(
                 "樱桃抠图 v1.0.0 · 引擎 change-bg (Rust + ONNX Runtime) · 模型 MIT / Apache-2.0 可商用\n本地推理设备：${com.changebg.core.Engine.deviceSummary()}",
-                fontSize = 10.sp, color = Ink3, lineHeight = 16.sp,
+                fontSize = 11.sp, color = Ink3, lineHeight = 16.sp,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
@@ -531,7 +531,7 @@ fun SettingsScreen(state: CherryState, onBack: () -> Unit, onOpenWorks: () -> Un
                 Spacer(Modifier.height(10.dp))
                 Text(
                     dir.absolutePath,
-                    fontSize = 10.sp, color = PinkDeep,
+                    fontSize = 11.sp, color = PinkDeep,
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(PinkPale).padding(9.dp),
                 )
                 Spacer(Modifier.height(12.dp))
@@ -601,7 +601,7 @@ private fun ModelRow(
             Text(kind.title, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
             Text(
                 if (ready) kind.desc else "${kind.approxSize} · 未导入",
-                fontSize = 10.sp, color = Ink3,
+                fontSize = 11.sp, color = Ink3,
             )
         }
         when {

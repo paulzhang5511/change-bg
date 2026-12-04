@@ -20,6 +20,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.toArgb
+import com.changebg.ui.theme.PinkDeep
 import androidx.compose.ui.unit.IntSize
 import java.nio.ByteBuffer
 
@@ -46,6 +48,7 @@ object VelloNative {
     external fun nativeUpdateCut(cut: ByteArray, cw: Int, ch: Int): Boolean
     external fun nativeRenderRefineBytes(cx: Float, cy: Float, radius: Float, erase: Boolean): ByteArray?
     external fun nativeRenderBgBytes(argb: Int, useImage: Boolean, bright: Float): ByteArray?
+    external fun nativeSetTheme(pink: Int, pinkDeep: Int, checkerLight: Int, checkerDark: Int)
     external fun nativeLastRenderMs(): Float
     external fun nativeRelease()
 }
@@ -77,6 +80,7 @@ fun VelloPreview(
     }
 
     val density = LocalDensity.current.density
+    val accent = PinkDeep.toArgb()
     val requests = remember { Channel<Float>(Channel.CONFLATED) }
     var frame by remember { mutableStateOf<Bitmap?>(null) }
     var size by remember { mutableStateOf(IntSize.Zero) }
@@ -89,13 +93,15 @@ fun VelloPreview(
     }
 
     // 初始化（尺寸/图片变化时重建），随后消费重绘请求；Channel.CONFLATED 保证只画最新一帧
-    LaunchedEffect(size, photo, cut, density) {
+    LaunchedEffect(size, photo, cut, density, accent) {
         if (size.width <= 0 || size.height <= 0) return@LaunchedEffect
         val w = size.width
         val h = size.height
         val ok = withContext(Dispatchers.Default) {
-            VelloNative.nativeInit(w, h, density) == 0 &&
+            VelloNative.nativeInit(w, h, density) == 0 && run {
+                VelloNative.nativeSetTheme(accent, accent, 0xFFFBF7FA.toInt(), 0xFFEFE7EC.toInt())
                 VelloNative.nativeSetImages(photo.toRgba(), photo.width, photo.height, cut.toRgba(), cut.width, cut.height)
+            }
         }
         if (!ok) {
             onFail()
@@ -142,6 +148,7 @@ fun VelloRefine(
     class Req(val cx: Float, val cy: Float, val r: Float, val erase: Boolean, val rev: Int, val pixels: ByteArray)
 
     val density = LocalDensity.current.density
+    val accent = PinkDeep.toArgb()
     val requests = remember { Channel<Req>(Channel.CONFLATED) }
     var frame by remember { mutableStateOf<Bitmap?>(null) }
     var size by remember { mutableStateOf(IntSize.Zero) }
@@ -153,13 +160,15 @@ fun VelloRefine(
         }
     }
 
-    LaunchedEffect(size, cut, density) {
+    LaunchedEffect(size, cut, density, accent) {
         if (size.width <= 0 || size.height <= 0) return@LaunchedEffect
         val w = size.width
         val h = size.height
         val ok = withContext(Dispatchers.Default) {
-            VelloNative.nativeInit(w, h, density) == 0 &&
+            VelloNative.nativeInit(w, h, density) == 0 && run {
+                VelloNative.nativeSetTheme(accent, accent, 0xFFFBF7FA.toInt(), 0xFFEFE7EC.toInt())
                 VelloNative.nativeSetImages(cut.toRgba(), cut.width, cut.height, cut.toRgba(), cut.width, cut.height)
+            }
         }
         if (!ok) {
             onFail()
@@ -215,6 +224,7 @@ fun VelloBg(
     class Req(val colorArgb: Int, val useImage: Boolean, val bright: Float)
 
     val density = LocalDensity.current.density
+    val accent = PinkDeep.toArgb()
     val requests = remember { Channel<Req>(Channel.CONFLATED) }
     var frame by remember { mutableStateOf<Bitmap?>(null) }
     var size by remember { mutableStateOf(IntSize.Zero) }
@@ -235,13 +245,14 @@ fun VelloBg(
         }
     }
 
-    LaunchedEffect(size, cut, bgSource, density) {
+    LaunchedEffect(size, cut, bgSource, density, accent) {
         if (size.width <= 0 || size.height <= 0) return@LaunchedEffect
         val w = size.width
         val h = size.height
         val bgPixels = bgSource?.toRgba()
         val ok = withContext(Dispatchers.Default) {
             if (VelloNative.nativeInit(w, h, density) == 0) {
+                VelloNative.nativeSetTheme(accent, accent, 0xFFFBF7FA.toInt(), 0xFFEFE7EC.toInt())
                 val first = bgPixels ?: cut.toRgba()
                 val firstW = if (bgSource != null) bgSource.width else cut.width
                 val firstH = if (bgSource != null) bgSource.height else cut.height

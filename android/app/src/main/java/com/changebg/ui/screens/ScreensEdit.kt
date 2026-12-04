@@ -186,7 +186,7 @@ fun ProcessingScreen(state: CherryState, onCancel: () -> Unit, onDone: () -> Uni
                     stages.forEachIndexed { i, s ->
                         Text(
                             (if (i < idx) "✓ " else if (i == idx) "● " else "") + s,
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = when {
                                 i < idx -> MintInk
@@ -194,7 +194,7 @@ fun ProcessingScreen(state: CherryState, onCancel: () -> Unit, onDone: () -> Uni
                                 else -> Ink3
                             },
                         )
-                        if (i < stages.size - 1) Text("›", fontSize = 10.5.sp, color = Ink3)
+                        if (i < stages.size - 1) Text("›", fontSize = 11.sp, color = Ink3)
                     }
                 }
             }
@@ -221,7 +221,7 @@ fun ProcessingScreen(state: CherryState, onCancel: () -> Unit, onDone: () -> Uni
             Spacer(Modifier.height(8.dp))
             Text(
                 "复杂背景 / 长发建议高清档；高清档需在设置页「导入」模型（本应用不联网）。",
-                fontSize = 10.5.sp, color = Ink3, lineHeight = 16.sp,
+                fontSize = 11.sp, color = Ink3, lineHeight = 16.sp,
             )
             Spacer(Modifier.weight(1f))
             SoftButton("取消", modifier = Modifier.fillMaxWidth(), onClick = onCancel)
@@ -339,7 +339,7 @@ fun EditorScreen(
                 }
                 Text(
                     if (compareOn) "拖动分割线对比前后效果" else "左右对比已关闭 · 只看抠图结果",
-                    fontSize = 10.5.sp, color = Ink3,
+                    fontSize = 11.sp, color = Ink3,
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                     textAlign = TextAlign.Center,
                 )
@@ -421,7 +421,7 @@ fun EditorScreen(
 private fun ToolTab(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, active: Boolean, dim: Boolean = false, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onClick() }) {
         Icon(icon, null, tint = if (active) PinkDeep else if (dim) Ink3.copy(alpha = .45f) else Ink2, modifier = Modifier.size(22.dp))
-        Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (active) PinkDeep else Ink3)
+        Text(label, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = if (active) PinkDeep else Ink2)
     }
 }
 
@@ -707,7 +707,7 @@ fun BgImageScreen(state: CherryState, onBack: () -> Unit, onPickGallery: () -> U
                 }
                 Spacer(Modifier.height(8.dp))
             }
-            Text("内置渐变 / AI 场景均为本地素材，不联网、不上传照片", fontSize = 10.sp, color = Ink3)
+            Text("内置渐变 / AI 场景均为本地素材，不联网、不上传照片", fontSize = 11.sp, color = Ink3)
             Spacer(Modifier.height(12.dp))
             SoftCard {
                 LabelRow("背景模糊", "${(blur * 100).toInt()}%")
@@ -834,7 +834,7 @@ fun RefineScreen(state: CherryState, onBack: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "智能笔只清除边缘碎屑（发丝、轮廓毛边），主体内部不会被削掉；要整片擦除请切「擦除」。",
-                    fontSize = 10.5.sp, color = Ink3, lineHeight = 15.sp,
+                    fontSize = 11.sp, color = Ink3, lineHeight = 15.sp,
                 )
             }
             Spacer(Modifier.height(12.dp))
@@ -1041,7 +1041,7 @@ fun ExportScreen(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
             onClick = { doSave(context, state, cut, formatIndex, sizeIndex, "编辑后") { savedMsg = it; onSaved() } },
         )
-        Text("保存后可在「作品」中继续编辑", fontSize = 10.5.sp, color = Ink3,
+        Text("保存后可在「作品」中继续编辑", fontSize = 11.sp, color = Ink3,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp).navigationBarsPadding(),
             textAlign = TextAlign.Center)
         Spacer(Modifier.height(12.dp))
@@ -1105,6 +1105,6 @@ private fun ShareTile(label: String, icon: androidx.compose.ui.graphics.vector.I
             Icon(icon, null, tint = fg, modifier = Modifier.size(18.dp))
         }
         Spacer(Modifier.height(4.dp))
-        Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Ink3)
+        Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Ink2)
     }
 }

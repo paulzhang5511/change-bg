@@ -39,9 +39,9 @@ val Sky = Color(0xFF8FC7EE)
 val SkyPale = Color(0xFFE3F2FC)
 val SkyInk = Color(0xFF3D85B8)
 
-val Ink = Color(0xFF5C4451)
-val Ink2 = Color(0xFF8A7280)
-val Ink3 = Color(0xFFB9A5B0)
+val Ink = Color(0xFF523C49)
+val Ink2 = Color(0xFF77606D)
+val Ink3 = Color(0xFF95808C)
 
 /** 马卡龙色卡（换背景用，属于内容色，不随主题变化） */
 val MacaronSwatches = listOf(
