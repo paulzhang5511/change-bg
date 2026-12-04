@@ -153,6 +153,7 @@ cargo run --release -p cherry-render --example bench
 | `nativeRenderBytes(frac)` | 渲染一帧 → 读回 RGBA 字节（行已去 256 对齐 padding） |
 | `nativeUpdateCut(px,w,h)` | S9 精修换笔后只重传抠图纹理 |
 | `nativeRenderRefineBytes(cx,cy,r,erase)` | S9 精修一帧：棋盘格 + 抠图 + 画笔圆环（`fill_ring` 用反向内圆挖空） |
+| `nativeRenderBgBytes(argb,useImage,bright)` | S8 换背景预览：纯色底 / 图片 cover + 亮度，再叠抠图 |
 | `nativeResize(w,h)` / `nativeRelease()` | 重建目标 / 释放 |
 
 Kotlin 侧 `com.changebg.render.VelloPreview` 把字节转 `Bitmap` 交给 Compose `Image`，失败自动回落到
@@ -168,6 +169,10 @@ Kotlin 侧用 `Channel.CONFLATED` 收敛重绘请求（拖动时只画最新一�
 
 真机实测（OPPO PFJM10 / Adreno 642L / Vulkan，996×1327 画布）：编辑器每帧 **10–14 ms**、精修每帧
 **5–9 ms**（含 readback + 纹理重传），拖动分割线与画笔都跟手；首次 init + 上传两张 1067×600 纹理约 40 ms。
+
+S8 换背景预览也走这套画布：纯色底 / 背景图（cover 裁切 + 亮度白纱）→ 抠图。模糊滑杆在预览里用
+「先降采样再放大」近似（`factor = 1/(1+9*blur)`），导出仍走 `compositeOnImage` 的真实高斯；这样滑杆
+拖动时每帧只有一次纹理上传 + 一次 10 ms 渲染。
 
 ## 许可
 

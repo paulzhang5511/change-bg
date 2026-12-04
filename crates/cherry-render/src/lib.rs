@@ -284,6 +284,38 @@ pub fn build_refine_scene<P: Painter>(
     }
 }
 
+/// S8 换背景预览：背景（纯色 或 图片 cover + 亮度）→ 抠图（contain）
+pub fn build_bg_fit<P: Painter>(
+    p: &mut P,
+    cut: &ImageHandle,
+    bg: Option<(&ImageHandle, f64)>,
+    color: u32,
+    target_w: f64,
+    target_h: f64,
+) {
+    match bg {
+        Some((bg, bright)) => {
+            let scale = (target_w / bg.width()).max(target_h / bg.height());
+            let dx = (target_w - bg.width() * scale) * 0.5;
+            let dy = (target_h - bg.height() * scale) * 0.5;
+            p.draw_image(bg, Affine::translate((dx, dy)).then_scale(scale));
+            // 与 Compose 版一致的 6% 白纱 + 亮度滑杆
+            let alpha = (0.06 + bright.clamp(0.0, 0.5)).clamp(0.0, 1.0);
+            p.set_color((((alpha * 255.0) as u32) << 24) | 0x00FF_FFFF);
+            p.fill_rect(Rect::new(0.0, 0.0, target_w, target_h));
+        }
+        None => {
+            p.set_color(color);
+            p.fill_rect(Rect::new(0.0, 0.0, target_w, target_h));
+        }
+    }
+
+    let scale = (target_w / cut.width()).min(target_h / cut.height());
+    let dx = (target_w - cut.width() * scale) * 0.5;
+    let dy = (target_h - cut.height() * scale) * 0.5;
+    p.draw_image(cut, Affine::translate((dx, dy)).then_scale(scale));
+}
+
 /// S9 精修：棋盘格 + 抠图（等比居中）+ 画笔光标
 pub fn build_refine_fit<P: Painter>(
     p: &mut P,

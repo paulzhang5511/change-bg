@@ -14,7 +14,7 @@ use jni::JNIEnv;
 
 use vello_gpu::{RenderOptions, RenderTarget, RenderTargetConfig, Renderer, Scene, TextureBindings};
 
-use crate::{build_editor_fit, build_refine_fit, ImageHandle, Theme};
+use crate::{build_bg_fit, build_editor_fit, build_refine_fit, ImageHandle, Theme};
 
 struct GpuCanvas {
     device: wgpu::Device,
@@ -363,6 +363,36 @@ pub extern "system" fn Java_com_changebg_render_VelloNative_nativeRenderRefineBy
         }
         Ok(Err(e)) => {
             log::error!("refine 失败: {e}");
+            JByteArray::default()
+        }
+        Err(_) => JByteArray::default(),
+    }
+}
+
+/// S8 换背景预览：`useImage` 时 photo 槽当背景图（已由 nativeSetImages 上传）
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_changebg_render_VelloNative_nativeRenderBgBytes<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    argb: jint,
+    use_image: jboolean,
+    bright: jfloat,
+) -> JByteArray<'a> {
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let mut guard = CANVAS.lock().unwrap();
+        let canvas = guard.as_mut().ok_or("尚未 init")?;
+        let assets_guard = ASSETS.lock().unwrap();
+        let assets = assets_guard.as_ref().ok_or("尚未 setImages")?;
+        let (width, height, format) = (canvas.width, canvas.height, canvas.format);
+        render_canvas(canvas, assets, width, height, format, |scene, w, h| {
+            let bg = if use_image != 0 { Some((&assets.photo, bright as f64)) } else { None };
+            build_bg_fit(scene, &assets.cut, bg, argb as u32, w, h);
+        })
+    }));
+    match result {
+        Ok(Ok(bytes)) => env.byte_array_from_slice(&bytes).unwrap_or_default(),
+        Ok(Err(e)) => {
+            log::error!("bg 失败: {e}");
             JByteArray::default()
         }
         Err(_) => JByteArray::default(),

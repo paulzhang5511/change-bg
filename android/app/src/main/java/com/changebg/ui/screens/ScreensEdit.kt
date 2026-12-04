@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.changebg.core.CherryState
 import com.changebg.render.VelloNative
+import com.changebg.render.VelloBg
 import com.changebg.render.VelloPreview
 import com.changebg.render.VelloRefine
 import com.changebg.core.ImageUtils
@@ -377,6 +378,7 @@ fun BgColorScreen(state: CherryState, onBack: () -> Unit, onPickImage: () -> Uni
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
             if (cut != null) {
+                var gpuOk by remember(cut) { mutableStateOf(VelloNative.loaded) }
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -385,7 +387,17 @@ fun BgColorScreen(state: CherryState, onBack: () -> Unit, onPickImage: () -> Uni
                         .background(MacaronSwatches[selected])
                         .border(1.dp, Line, RoundedCornerShape(18.dp)),
                 ) {
-                    Image(cut.asImageBitmap(), null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                    if (gpuOk) {
+                        VelloBg(
+                            cut = cut,
+                            bg = null,
+                            colorArgb = MacaronSwatches[selected].toArgb(),
+                            bright = 0f,
+                            modifier = Modifier.fillMaxSize(),
+                        ) { gpuOk = false }
+                    } else {
+                        Image(cut.asImageBitmap(), null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                    }
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -482,6 +494,7 @@ fun BgImageScreen(state: CherryState, onBack: () -> Unit, onPickGallery: () -> U
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
             if (cut != null) {
+                var gpuOk by remember(cut) { mutableStateOf(VelloNative.loaded) }
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -489,15 +502,26 @@ fun BgImageScreen(state: CherryState, onBack: () -> Unit, onPickGallery: () -> U
                         .clip(RoundedCornerShape(18.dp))
                         .border(1.dp, Line, RoundedCornerShape(18.dp)),
                 ) {
-                    bgBitmap?.let {
-                        Image(it.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    if (gpuOk) {
+                        VelloBg(
+                            cut = cut,
+                            bg = bgBitmap,
+                            colorArgb = 0,
+                            bright = bright,
+                            blur = blur,
+                            modifier = Modifier.fillMaxSize(),
+                        ) { gpuOk = false }
+                    } else {
+                        bgBitmap?.let {
+                            Image(it.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        }
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .background(Color.White.copy(alpha = 0.06f))
+                        )
+                        Image(cut.asImageBitmap(), null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                     }
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .background(Color.White.copy(alpha = 0.06f))
-                    )
-                    Image(cut.asImageBitmap(), null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                 }
             }
             Spacer(Modifier.height(12.dp))

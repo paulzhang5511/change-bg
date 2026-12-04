@@ -32,6 +32,7 @@ object VelloNative {
     external fun nativeRenderBytes(frac: Float): ByteArray?
     external fun nativeUpdateCut(cut: ByteArray, cw: Int, ch: Int): Boolean
     external fun nativeRenderRefineBytes(cx: Float, cy: Float, radius: Float, erase: Boolean): ByteArray?
+    external fun nativeRenderBgBytes(argb: Int, useImage: Boolean, bright: Float): ByteArray?
     external fun nativeRelease()
 }
 
@@ -170,5 +171,79 @@ fun VelloRefine(
         val cy = (cursor?.y ?: -1f) * scale
         val r = if (cursor == null) 0f else radiusPx * scale
         requests.trySend(Req(cx, cy, r, erase, rev, cut.toRgba()))
+    }
+}
+
+/** S8 换背景预览：背景（纯色 / 图片 cover + 亮度）+ 抠图，走 vello GPU */
+@Composable
+fun VelloBg(
+    cut: Bitmap,
+    bg: Bitmap?,
+    colorArgb: Int,
+    bright: Float,
+    blur: Float = 0f,
+    modifier: Modifier = Modifier,
+    onFail: () -> Unit = {},
+) {
+    if (!VelloNative.loaded) {
+        LaunchedEffect(Unit) { onFail() }
+        return
+    }
+
+    class Req(val colorArgb: Int, val useImage: Boolean, val bright: Float)
+
+    val requests = remember { Channel<Req>(Channel.CONFLATED) }
+    var frame by remember { mutableStateOf<Bitmap?>(null) }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+
+    Box(modifier.fillMaxSize().onSizeChanged { size = it }) {
+        val f = frame
+        if (f != null) {
+            Image(f.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+        }
+    }
+
+    // 模糊预览用「降采样再放大」近似：vello 0.4 的 GPU 高斯还是实验性接口
+    val bgSource = remember(bg, blur) {
+        if (bg == null || blur <= 0.01f) bg
+        else {
+            val factor = 1f / (1f + blur * 9f)
+            Bitmap.createScaledBitmap(bg, (bg.width * factor).toInt().coerceAtLeast(8), (bg.height * factor).toInt().coerceAtLeast(8), true)
+        }
+    }
+
+    LaunchedEffect(size, cut, bgSource) {
+        if (size.width <= 0 || size.height <= 0) return@LaunchedEffect
+        val w = size.width
+        val h = size.height
+        val bgPixels = bgSource?.toRgba()
+        val ok = withContext(Dispatchers.Default) {
+            if (VelloNative.nativeInit(w, h) == 0) {
+                val first = bgPixels ?: cut.toRgba()
+                val firstW = if (bgSource != null) bgSource.width else cut.width
+                val firstH = if (bgSource != null) bgSource.height else cut.height
+                VelloNative.nativeSetImages(first, firstW, firstH, cut.toRgba(), cut.width, cut.height)
+            } else false
+        }
+        if (!ok) {
+            onFail()
+            return@LaunchedEffect
+        }
+        for (req in requests) {
+            val pixels = withContext(Dispatchers.Default) {
+                val bytes = VelloNative.nativeRenderBgBytes(req.colorArgb, req.useImage, req.bright)
+                if (bytes != null && bytes.size >= w * h * 4) {
+                    Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
+                        copyPixelsFromBuffer(ByteBuffer.wrap(bytes))
+                    }
+                } else null
+            }
+            if (pixels != null) frame = pixels
+        }
+    }
+
+    LaunchedEffect(colorArgb, bg, bright, size) {
+        if (size.width <= 0) return@LaunchedEffect
+        requests.trySend(Req(colorArgb, bg != null, bright))
     }
 }
