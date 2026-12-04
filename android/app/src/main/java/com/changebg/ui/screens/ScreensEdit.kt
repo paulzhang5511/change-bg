@@ -410,6 +410,13 @@ fun BgColorScreen(state: CherryState, onBack: () -> Unit, onPickImage: () -> Uni
     var selected by remember {
         mutableIntStateOf(MacaronSwatches.indexOfFirst { it.toArgb() == state.bgColor }.takeIf { it >= 0 } ?: 0)
     }
+    // 自定义取色：选中后 selected = -1，颜色单独存，避免负下标
+    var custom by remember {
+        mutableStateOf(
+            if (MacaronSwatches.none { it.toArgb() == state.bgColor }) Color(state.bgColor) else null
+        )
+    }
+    val current: Color = custom ?: MacaronSwatches[selected.coerceIn(0, MacaronSwatches.lastIndex)]
     var feather by remember { mutableStateOf(state.feather.toFloat()) }
     var pickOpen by remember { mutableStateOf(false) }
 
@@ -425,14 +432,14 @@ fun BgColorScreen(state: CherryState, onBack: () -> Unit, onPickImage: () -> Uni
                         .fillMaxWidth()
                         .aspectRatio(cut.width.toFloat() / cut.height)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(MacaronSwatches[selected])
+                        .background(current)
                         .border(1.dp, Line, RoundedCornerShape(18.dp)),
                 ) {
                     if (gpuOk) {
                         VelloBg(
                             cut = cut,
                             bg = null,
-                            colorArgb = MacaronSwatches[selected].toArgb(),
+                            colorArgb = current.toArgb(),
                             bright = 0f,
                             modifier = Modifier.fillMaxSize(),
                         ) { gpuOk = false }
@@ -450,7 +457,7 @@ fun BgColorScreen(state: CherryState, onBack: () -> Unit, onPickImage: () -> Uni
             })
             Spacer(Modifier.height(12.dp))
             SoftCard {
-                LabelRow("马卡龙色卡", colorName(selected))
+                LabelRow("马卡龙色卡", custom?.let { "自定义 ${hexOf(it)}" } ?: colorName(selected))
                 Spacer(Modifier.height(9.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MacaronSwatches.take(6).forEachIndexed { i, c ->
@@ -466,13 +473,17 @@ fun BgColorScreen(state: CherryState, onBack: () -> Unit, onPickImage: () -> Uni
                     Box(
                         Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
                             .background(
-                                androidx.compose.ui.graphics.Brush.linearGradient(
-                                    listOf(Color(0xFFFF9EBB), Color(0xFFFFE29A), Color(0xFFA8E6CF), Color(0xFFC9B6F5))
-                                )
+                                custom?.let { androidx.compose.ui.graphics.SolidColor(it) }
+                                    ?: androidx.compose.ui.graphics.Brush.linearGradient(
+                                        listOf(Color(0xFFFF9EBB), Color(0xFFFFE29A), Color(0xFFA8E6CF), Color(0xFFC9B6F5))
+                                    )
                             )
+                            .border(if (custom != null) 2.5.dp else 0.dp, if (custom != null) Pink else Color.Transparent, RoundedCornerShape(12.dp))
                             .clickable { pickOpen = true },
                         contentAlignment = Alignment.Center,
-                    ) { Icon(androidx.compose.material.icons.Icons.Rounded.Add, null, tint = Color.White, modifier = Modifier.size(16.dp)) }
+                    ) {
+                        if (custom == null) Icon(androidx.compose.material.icons.Icons.Rounded.Add, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -508,11 +519,14 @@ fun BgColorScreen(state: CherryState, onBack: () -> Unit, onPickImage: () -> Uni
             onPick = { c ->
                 pickOpen = false
                 state.bgColor = c.toArgb()
+                custom = c
                 selected = -1
             },
         )
     }
 }
+
+private fun hexOf(c: Color): String = "#" + String.format("%06X", c.toArgb() and 0xFFFFFF)
 
 private fun colorName(index: Int): String = when (index) {
     0 -> "草莓粉 #F8C8DC"
@@ -746,7 +760,7 @@ fun RefineScreen(state: CherryState, onBack: () -> Unit) {
                             touch?.let { p ->
                                 drawCircle(
                                     color = if (state.smartMode) ButterInk.copy(alpha = .6f) else if (state.eraseMode) Pink.copy(alpha = .55f) else MintInk.copy(alpha = .55f),
-                                    radius = state.brushSize * 60f,
+                                    radius = state.brushSize * 60f * (if (state.smartMode) 0.62f else 1f),
                                     center = p,
                                     style = Stroke(width = 2.5f),
                                 )
@@ -766,6 +780,13 @@ fun RefineScreen(state: CherryState, onBack: () -> Unit) {
                 ModeCard("智能笔", Icons.Rounded.Edit, state.smartMode, Modifier.weight(1f)) {
                     state.eraseMode = true; state.smartMode = true
                 }
+            }
+            if (state.smartMode) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "智能笔只清除边缘碎屑（发丝、轮廓毛边），主体内部不会被削掉；要整片擦除请切「擦除」。",
+                    fontSize = 10.5.sp, color = Ink3, lineHeight = 15.sp,
+                )
             }
             Spacer(Modifier.height(12.dp))
             SoftCard {
@@ -824,7 +845,7 @@ private fun paintAt(
     val py = y * scale
     if (state.smartMode) {
         // 智能笔：只擦边缘带，保护内部实心区域
-        com.changebg.core.Effects.smartErase(target, px, py, radius)
+        com.changebg.core.Effects.smartErase(target, px, py, radius * 0.62f)
     } else if (state.eraseMode) {
         val paint = Paint().apply {
             xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
@@ -914,7 +935,7 @@ fun ExportScreen(
                     Spacer(Modifier.height(9.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                         ShareTile("相册", Icons.Rounded.Download, MintPale, MintInk) {
-                            doSave(context, state, cut, formatIndex, sizeIndex, if (state.edited != null) "换底色" else "透明底") { msg ->
+                            doSave(context, state, cut, formatIndex, sizeIndex, "编辑后") { msg ->
                                 savedMsg = msg
                                 onSaved()
                             }
@@ -924,11 +945,17 @@ fun ExportScreen(
                         }
                         ShareTile("文件", Icons.Rounded.Check, com.changebg.ui.theme.LavPale, LavInk) {
                             val bmp = if (formatIndex == 0) cut else ImageUtils.compositeOnColor(cut, android.graphics.Color.WHITE)
+                            val sized = when (sizeIndex) {
+                                1 -> ImageUtils.scaleTo(bmp, 2048)
+                                2 -> ImageUtils.scaleTo(bmp, 1080)
+                                else -> bmp
+                            }
+                            val ext = if (formatIndex == 0) "png" else "jpg"
                             runCatching {
                                 com.changebg.core.Effects.saveToDownloads(
-                                    context, bmp, "cherry_${System.currentTimeMillis()}.png",
+                                    context, sized, "cherry_${System.currentTimeMillis()}.$ext", formatIndex == 1,
                                 )
-                            }.onSuccess { savedMsg = "已导出到 下载/CherryCut" }
+                            }.onSuccess { savedMsg = "已导出到 下载/CherryCut（${sized.width}×${sized.height} $ext）" }
                                 .onFailure { savedMsg = "导出失败：${it.message}" }
                         }
                         ShareTile("存为贴纸", Icons.Rounded.Style, com.changebg.ui.theme.ButterPale, com.changebg.ui.theme.ButterInk) {
@@ -961,7 +988,7 @@ fun ExportScreen(
         GradientButton(
             "保存到相册", icon = Icons.Rounded.Download,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
-            onClick = { doSave(context, state, cut, formatIndex, sizeIndex, if (state.edited != null) "换底色" else "透明底") { savedMsg = it; onSaved() } },
+            onClick = { doSave(context, state, cut, formatIndex, sizeIndex, "编辑后") { savedMsg = it; onSaved() } },
         )
         Text("保存后可在「作品」中继续编辑", fontSize = 10.5.sp, color = Ink3,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp).navigationBarsPadding(),
@@ -989,7 +1016,15 @@ private fun doSave(
     runCatching {
         ImageUtils.saveToGallery(context, finalBmp, "cherry_${System.currentTimeMillis()}.${if (formatIndex == 0) "png" else "jpg"}", formatIndex == 0)
     }.onSuccess {
-        state.addWork(finalBmp, if (formatIndex == 0) null else android.graphics.Color.WHITE, if (formatIndex == 0) workLabel else "白底")
+        // 作品里存「透明抠图 + 背景色」，再次打开是干净的抠图，不会背景套背景；
+        // 只有图片背景（无法用单色复现）才直接存成品。
+        val storeCut = if (state.bgImage != null) finalBmp else (state.cutout ?: finalBmp)
+        val storeBg = when {
+            state.bgImage != null -> null
+            formatIndex == 1 -> android.graphics.Color.WHITE
+            else -> state.bgColor
+        }
+        state.addWork(storeCut, storeBg, if (storeBg == null) "透明底" else if (formatIndex == 1) "白底" else workLabel)
         onResult("已保存到相册 Pictures/CherryCut")
     }.onFailure {
         onResult("保存失败：${it.message}")

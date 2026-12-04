@@ -201,10 +201,10 @@ object Effects {
     }
 
     /** 写入系统「下载/CherryCut」，返回 Uri；用于「导出到文件」。 */
-    fun saveToDownloads(context: Context, bitmap: Bitmap, name: String): Uri {
+    fun saveToDownloads(context: Context, bitmap: Bitmap, name: String, jpeg: Boolean = false): Uri {
         val values = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, name)
-            put(MediaStore.Downloads.MIME_TYPE, "image/png")
+            put(MediaStore.Downloads.MIME_TYPE, if (jpeg) "image/jpeg" else "image/png")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/CherryCut")
                 put(MediaStore.Downloads.IS_PENDING, 1)
@@ -212,7 +212,10 @@ object Effects {
         }
         val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
             ?: throw IllegalStateException("下载目录写入失败")
-        context.contentResolver.openOutputStream(uri)!!.use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        context.contentResolver.openOutputStream(uri)!!.use {
+            if (jpeg) bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it)
+            else bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             values.clear()
             values.put(MediaStore.Downloads.IS_PENDING, 0)
@@ -244,11 +247,12 @@ object Effects {
                 val d2 = dx * dx + dy * dy
                 if (d2 > r2) continue
                 val a = pixels[y * w + x] ushr 24
-                val nearEdge = a < 240 || edgeNear(pixels, w, h, x, y)
+                val nearEdge = a < 210 || edgeNear(pixels, w, h, x, y)
                 if (!nearEdge) continue
                 // 半径边缘做柔化：越靠外擦得越轻
                 val falloff = (1f - (kotlin.math.sqrt(d2) / radius).coerceIn(0f, 1f))
-                val alpha = (a * (1f - 0.55f - 0.45f * falloff)).toInt().coerceIn(0, 255)
+                // 中心也留一点残余 alpha，避免笔刷中心出现硬边的“圆洞”
+                val alpha = (a * (1f - 0.30f - 0.55f * falloff)).toInt().coerceIn(0, 255)
                 pixels[y * w + x] = (pixels[y * w + x] and 0x00FFFFFF) or (alpha shl 24)
                 changed = true
             }
@@ -262,7 +266,7 @@ object Effects {
             for (xx in (x - 1)..(x + 1)) {
                 if (xx < 0 || xx >= w) continue
                 val a = pixels[yy * w + xx] ushr 24
-                if (a < 200) return true
+                if (a < 170) return true
             }
         }
         return false

@@ -90,7 +90,7 @@ fun IdPhotoScreen(state: CherryState, onBack: () -> Unit, onPickGallery: () -> U
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
         CherryAppBar(title = "证件照", onBack = onBack)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, bottom = 86.dp)) {
             if (preview == null) {
                 SoftCard {
                     Text("还没有抠好的照片", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Ink)
