@@ -26,7 +26,7 @@ fn main() {
 
     let (w, h) = (cw, ch);
     let mut ctx = RenderContext::new(w as u16, h as u16);
-    build_editor_scene(&mut ctx, &ImageHandle::pixmap(photo), &ImageHandle::pixmap(cut), 0.34, &Theme::default());
+    build_editor_scene(&mut ctx, &ImageHandle::pixmap(photo), &ImageHandle::pixmap(cut), 0.34, &Theme::default(), 1.0);
 
     let mut buf = vec![0u8; (w * h * 4) as usize];
     {

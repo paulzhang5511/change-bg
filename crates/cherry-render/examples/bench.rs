@@ -8,7 +8,7 @@ fn main() {
         let photo = pixmap_from_rgba(vec![200; (w * h * 4) as usize], w, h, false);
         let cut = pixmap_from_rgba(vec![120; (w * h * 4) as usize], w, h, true);
         let mut ctx = RenderContext::new(w as u16, h as u16);
-        build_editor_scene(&mut ctx, &ImageHandle::pixmap(photo), &ImageHandle::pixmap(cut), 0.34, &Theme::default());
+        build_editor_scene(&mut ctx, &ImageHandle::pixmap(photo), &ImageHandle::pixmap(cut), 0.34, &Theme::default(), 1.0);
         let mut buf = vec![0u8; (w * h * 4) as usize];
         let target = PixmapMut::new(w as u16, h as u16, &mut buf).unwrap();
         let mut resources = Resources::new();

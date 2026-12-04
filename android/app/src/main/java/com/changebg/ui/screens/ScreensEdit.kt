@@ -724,7 +724,7 @@ fun BgImageScreen(state: CherryState, onBack: () -> Unit, onPickGallery: () -> U
                 state.cutout?.let {
                     state.pushEdit()
                     val base = if (state.defringe) com.changebg.core.Effects.decontaminate(it) else it
-                    state.edited = ImageUtils.compositeOnImage(base, bg, blur * 24f)
+                    state.edited = ImageUtils.compositeOnImage(base, bg, blur)
                 }
             }
             onApply()
@@ -756,6 +756,8 @@ fun RefineScreen(state: CherryState, onBack: () -> Unit) {
             if (bmp != null) {
                 val ratio = bmp.width.toFloat() / bmp.height
                 var gpuOk by remember(bmp) { mutableStateOf(VelloNative.loaded) }
+                val density = androidx.compose.ui.platform.LocalDensity.current.density
+                val radiusPx = state.brushSize * 24f * density
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -772,12 +774,12 @@ fun RefineScreen(state: CherryState, onBack: () -> Unit) {
                                         redoStack.clear()
                                     }
                                     touch = pos
-                                    paintAt(bmp, originalCut, pos.x, pos.y, size.width.toFloat(), state)
+                                    paintAt(bmp, originalCut, pos.x, pos.y, size.width.toFloat(), state, density)
                                     version++
                                 },
                                 onDrag = { change, _ ->
                                     touch = change.position
-                                    paintAt(bmp, originalCut, change.position.x, change.position.y, size.width.toFloat(), state)
+                                    paintAt(bmp, originalCut, change.position.x, change.position.y, size.width.toFloat(), state, density)
                                     version++
                                 },
                                 onDragEnd = { touch = null },
@@ -790,7 +792,7 @@ fun RefineScreen(state: CherryState, onBack: () -> Unit) {
                             cut = bmp,
                             rev = version,
                             cursor = touch,
-                            radiusPx = state.brushSize * 60f,
+                            radiusPx = radiusPx,
                             erase = state.eraseMode,
                             modifier = Modifier.fillMaxSize(),
                         ) { gpuOk = false }
@@ -807,9 +809,9 @@ fun RefineScreen(state: CherryState, onBack: () -> Unit) {
                             touch?.let { p ->
                                 drawCircle(
                                     color = if (state.smartMode) ButterInk.copy(alpha = .6f) else if (state.eraseMode) Pink.copy(alpha = .55f) else MintInk.copy(alpha = .55f),
-                                    radius = state.brushSize * 60f * (if (state.smartMode) 0.62f else 1f),
+                                    radius = radiusPx * (if (state.smartMode) 0.62f else 1f),
                                     center = p,
-                                    style = Stroke(width = 2.5f),
+                                    style = Stroke(width = 2.5f * density),
                                 )
                             }
                         }
@@ -837,7 +839,7 @@ fun RefineScreen(state: CherryState, onBack: () -> Unit) {
             }
             Spacer(Modifier.height(12.dp))
             SoftCard {
-                LabelRow("笔刷大小", "${(state.brushSize * 60).toInt()} px")
+                LabelRow("笔刷大小", "半径 ${(state.brushSize * 24).toInt()} dp")
                 SoftSlider(state.brushSize, onValueChange = { state.brushSize = it })
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -884,9 +886,11 @@ private fun paintAt(
     y: Float,
     viewWidth: Float,
     state: CherryState,
+    density: Float,
 ) {
     val scale = target.width / viewWidth
-    val radius = state.brushSize * 60f * scale
+    // 屏幕半径按 dp 定义，换算到位图像素：dp → 屏幕 px（密度）→ 图片 px（scale）
+    val radius = state.brushSize * 24f * density * scale
     val canvas = android.graphics.Canvas(target)
     val px = x * scale
     val py = y * scale

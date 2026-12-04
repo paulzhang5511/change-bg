@@ -86,13 +86,23 @@ object ImageUtils {
         return out
     }
 
-    /** 图片背景合成：背景按 centerCrop 铺满画布。 */
-    fun compositeOnImage(cut: Bitmap, bg: Bitmap, blurRadius: Float = 0f): Bitmap {
+    /**
+     * 图片背景合成：背景按 centerCrop 铺满画布。
+     * `blur` 是 0..1 的相对强度，按背景短边换算成像素（与预览同一套「降采样再放大」近似，
+     * 不依赖屏幕 dpi，导出结果与预览一致）。
+     */
+    fun compositeOnImage(cut: Bitmap, bg: Bitmap, blur: Float = 0f): Bitmap {
         val out = Bitmap.createBitmap(cut.width, cut.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         val srcRect = centerCropRect(bg.width, bg.height, cut.width, cut.height)
         val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-        canvas.drawBitmap(bg, srcRect, RectF(0f, 0f, cut.width.toFloat(), cut.height.toFloat()), paint)
+        val bgUse = if (blur <= 0.01f) bg else {
+            val factor = 1f / (1f + blur * 9f)
+            val w = (bg.width * factor).toInt().coerceAtLeast(8)
+            val h = (bg.height * factor).toInt().coerceAtLeast(8)
+            Bitmap.createScaledBitmap(bg, w, h, true)
+        }
+        canvas.drawBitmap(bgUse, srcRect, RectF(0f, 0f, cut.width.toFloat(), cut.height.toFloat()), paint)
         canvas.drawBitmap(cut, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
         return out
     }

@@ -15,6 +15,11 @@ use vello_cpu::{PixmapMut, RenderContext, Resources};
 
 use crate::{build_bg_fit, build_editor_fit, build_refine_fit, pixmap_from_rgba, ImageHandle, Theme};
 
+/// 设备密度兜底：1.0 = mdpi，异常输入夹到 0.5..=4.0
+fn sanitize_density(ui: jfloat) -> f64 {
+    (ui as f64).clamp(0.5, 4.0)
+}
+
 const TAG: &str = "CherryRender";
 
 struct CpuCanvas {
@@ -24,6 +29,8 @@ struct CpuCanvas {
     height: u32,
     /// 输出缓冲（RGBA8，跨帧复用，避免每帧分配 5MB）
     buf: Vec<u8>,
+    /// 设备密度（dp → px）：分割线、把手、画笔环按它缩放，保证不同 dpi 下视觉一致
+    ui: f64,
 }
 
 struct Assets {
@@ -43,13 +50,14 @@ fn from_byte_array(env: &mut JNIEnv, arr: &JByteArray) -> Option<Vec<u8>> {
     Some(buf.iter().map(|b| *b as u8).collect())
 }
 
-fn new_canvas(width: u32, height: u32) -> CpuCanvas {
+fn new_canvas(width: u32, height: u32, ui: f64) -> CpuCanvas {
     CpuCanvas {
         ctx: RenderContext::new(width as u16, height as u16),
         resources: Resources::new(),
         width,
         height,
         buf: vec![0u8; width as usize * height as usize * 4],
+        ui,
     }
 }
 
@@ -58,7 +66,7 @@ fn render_canvas(
     canvas: &mut CpuCanvas,
     build: impl FnOnce(&mut RenderContext, f64, f64),
 ) -> (f64, f64) {
-    let CpuCanvas { ctx, resources, width, height, buf } = canvas;
+    let CpuCanvas { ctx, resources, width, height, buf, ui: _ } = canvas;
     let started = Instant::now();
 
     ctx.reset();
@@ -82,6 +90,7 @@ pub extern "system" fn Java_com_changebg_render_VelloNative_nativeInit(
     _class: JClass,
     width: jint,
     height: jint,
+    density: jfloat,
 ) -> jint {
     android_logger::init_once(
         android_logger::Config::default().with_max_level(log::LevelFilter::Info).with_tag(TAG),
@@ -89,8 +98,9 @@ pub extern "system" fn Java_com_changebg_render_VelloNative_nativeInit(
     std::panic::set_hook(Box::new(|info| log::error!("panic: {info}")));
 
     let (w, h) = (width.max(1) as u32, height.max(1) as u32);
-    *CANVAS.lock().unwrap() = Some(new_canvas(w, h));
-    log::info!("nativeInit ok {w}x{h}（vello_cpu 光栅化）");
+    let ui = sanitize_density(density);
+    *CANVAS.lock().unwrap() = Some(new_canvas(w, h, ui));
+    log::info!("nativeInit ok {w}x{h} @{ui}x（vello_cpu 光栅化）");
     0
 }
 
@@ -166,7 +176,8 @@ pub extern "system" fn Java_com_changebg_render_VelloNative_nativeResize(
     height: jint,
 ) -> jboolean {
     let (w, h) = (width.max(1) as u32, height.max(1) as u32);
-    *CANVAS.lock().unwrap() = Some(new_canvas(w, h));
+    let ui = CANVAS.lock().unwrap().as_ref().map(|c| c.ui).unwrap_or(1.0);
+    *CANVAS.lock().unwrap() = Some(new_canvas(w, h, ui));
     log::info!("nativeResize -> {w}x{h}");
     jni::sys::JNI_TRUE
 }
@@ -180,7 +191,7 @@ pub extern "system" fn Java_com_changebg_render_VelloNative_nativeRelease(_env: 
 fn render_to_array<'a>(
     env: &mut JNIEnv<'a>,
     kind: &str,
-    build: impl FnOnce(&mut RenderContext, f64, f64, u32, u32),
+    build: impl FnOnce(&mut RenderContext, f64, f64, f64),
 ) -> JByteArray<'a> {
     let mut guard = CANVAS.lock().unwrap();
     let Some(canvas) = guard.as_mut() else { return JByteArray::default() };
@@ -188,7 +199,8 @@ fn render_to_array<'a>(
     let Some(_assets) = assets.as_ref() else { return JByteArray::default() };
 
     let (w, h) = (canvas.width, canvas.height);
-    let (scene_ms, raster_ms) = render_canvas(canvas, |ctx, tw, th| build(ctx, tw, th, w, h));
+    let ui = canvas.ui;
+    let (scene_ms, raster_ms) = render_canvas(canvas, |ctx, tw, th| build(ctx, tw, th, ui));
     log::info!(
         "{kind} {w}x{h}：场景 {scene_ms:.1}ms + 光栅 {raster_ms:.1}ms = {:.1}ms",
         scene_ms + raster_ms
@@ -206,8 +218,8 @@ pub extern "system" fn Java_com_changebg_render_VelloNative_nativeRenderBytes<'a
         let assets = ASSETS.lock().unwrap();
         let (photo, cut) = assets.as_ref().map(|a| (a.photo.clone(), a.cut.clone())).ok_or("尚未 setImages")?;
         drop(assets);
-        Ok(render_to_array(&mut env, "editor", |ctx, tw, th, _w, _h| {
-            build_editor_fit(ctx, &photo, &cut, frac as f64, tw, th, &Theme::default());
+        Ok(render_to_array(&mut env, "editor", |ctx, tw, th, ui| {
+            build_editor_fit(ctx, &photo, &cut, frac as f64, tw, th, &Theme::default(), ui);
         }))
     }));
     match result {
@@ -231,8 +243,8 @@ pub extern "system" fn Java_com_changebg_render_VelloNative_nativeRenderRefineBy
         let cut = assets.as_ref().map(|a| a.cut.clone()).ok_or("尚未 setImages")?;
         drop(assets);
         let cursor = if radius > 0.5 { Some((cx as f64, cy as f64, radius as f64)) } else { None };
-        Ok(render_to_array(&mut env, "refine", |ctx, tw, th, _w, _h| {
-            build_refine_fit(ctx, &cut, cursor, erase != 0, tw, th, &Theme::default());
+        Ok(render_to_array(&mut env, "refine", |ctx, tw, th, ui| {
+            build_refine_fit(ctx, &cut, cursor, erase != 0, tw, th, &Theme::default(), ui);
         }))
     }));
     match result {
@@ -254,7 +266,7 @@ pub extern "system" fn Java_com_changebg_render_VelloNative_nativeRenderBgBytes<
         let assets = ASSETS.lock().unwrap();
         let (photo, cut) = assets.as_ref().map(|a| (a.photo.clone(), a.cut.clone())).ok_or("尚未 setImages")?;
         drop(assets);
-        Ok(render_to_array(&mut env, "bg", |ctx, tw, th, _w, _h| {
+        Ok(render_to_array(&mut env, "bg", |ctx, tw, th, _ui| {
             let bg = if use_image != 0 { Some((&photo, bright as f64)) } else { None };
             build_bg_fit(ctx, &cut, bg, argb as u32, tw, th);
         }))

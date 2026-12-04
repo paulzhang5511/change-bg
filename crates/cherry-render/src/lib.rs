@@ -164,22 +164,25 @@ pub fn draw_checkerboard(ctx: &mut RenderContext, w: f64, h: f64, cell: f64, the
     }
 }
 
-/// 棋盘格边长跟着画布宽度走，避免窄屏密到看不见（约 1/18 宽）
-fn checker_cell(target_w: f64) -> f64 {
-    (target_w / 18.0).max(8.0)
+/// 棋盘格边长跟着画布宽度走，避免窄屏密到看不见（约 1/18 宽）；
+/// 下限 8dp，用 ui（设备密度）换算成像素。
+fn checker_cell(target_w: f64, ui: f64) -> f64 {
+    (target_w / 18.0).max(8.0 * ui)
 }
 
 /// S6 预览（按图片尺寸）：棋盘格 + 抠图 + 左半原图对照 + 分割线与把手
+/// `ui` 是设备密度（1.0 = mdpi），用于把分割线/把手这类「屏幕元素」按 dp 换算成像素。
 pub fn build_editor_scene(
     ctx: &mut RenderContext,
     photo: &ImageHandle,
     cut: &ImageHandle,
     frac: f64,
     theme: &Theme,
+    ui: f64,
 ) {
     let w = cut.width();
     let h = cut.height();
-    draw_checkerboard(ctx, w, h, checker_cell(w), theme);
+    draw_checkerboard(ctx, w, h, checker_cell(w, ui), theme);
     draw_image(ctx, cut, Affine::IDENTITY);
 
     let split = w * frac.clamp(0.0, 1.0);
@@ -189,15 +192,15 @@ pub fn build_editor_scene(
     draw_image(ctx, photo, Affine::translate((0.0, (h - photo_h) * 0.5)).then_scale(w / photo_w));
     pop_clip(ctx);
 
-    fill_rect(ctx, 0xFFFF_FFFF, Rect::new(split - 1.2, 0.0, split + 1.2, h));
+    fill_rect(ctx, 0xFFFF_FFFF, Rect::new(split - 1.2 * ui, 0.0, split + 1.2 * ui, h));
 
     let (cx, cy) = (split, h * 0.5);
     ctx.set_paint(color(theme.pink));
-    fill_circle(ctx, (cx, cy), 17.0);
+    fill_circle(ctx, (cx, cy), 10.0 * ui);
     ctx.set_paint(color(0xFFFF_FFFF));
-    fill_circle(ctx, (cx, cy), 14.0);
+    fill_circle(ctx, (cx, cy), 7.5 * ui);
     ctx.set_paint(color(theme.pink));
-    fill_circle(ctx, (cx, cy), 6.5);
+    fill_circle(ctx, (cx, cy), 3.5 * ui);
 }
 
 /// S6 预览（适配预览框尺寸）：图片等比居中（letterbox），棋盘格铺满
@@ -209,6 +212,7 @@ pub fn build_editor_fit(
     target_w: f64,
     target_h: f64,
     theme: &Theme,
+    ui: f64,
 ) {
     let w = cut.width();
     let h = cut.height();
@@ -217,7 +221,7 @@ pub fn build_editor_fit(
     let dy = (target_h - h * scale) * 0.5;
     let tr = Affine::translate((dx, dy)).then_scale(scale);
 
-    draw_checkerboard(ctx, target_w, target_h, checker_cell(target_w), theme);
+    draw_checkerboard(ctx, target_w, target_h, checker_cell(target_w, ui), theme);
     draw_image(ctx, cut, tr);
 
     let split = dx + w * scale * frac.clamp(0.0, 1.0);
@@ -226,15 +230,15 @@ pub fn build_editor_fit(
     pop_clip(ctx);
 
     // 分割线贯穿整个预览区，把手落在垂直中点
-    fill_rect(ctx, 0xFFFF_FFFF, Rect::new(split - 1.2, 0.0, split + 1.2, target_h));
+    fill_rect(ctx, 0xFFFF_FFFF, Rect::new(split - 1.2 * ui, 0.0, split + 1.2 * ui, target_h));
 
     let (cx, cy) = (split, target_h * 0.5);
     ctx.set_paint(color(theme.pink));
-    fill_circle(ctx, (cx, cy), 17.0);
+    fill_circle(ctx, (cx, cy), 10.0 * ui);
     ctx.set_paint(color(0xFFFF_FFFF));
-    fill_circle(ctx, (cx, cy), 14.0);
+    fill_circle(ctx, (cx, cy), 7.5 * ui);
     ctx.set_paint(color(theme.pink));
-    fill_circle(ctx, (cx, cy), 6.5);
+    fill_circle(ctx, (cx, cy), 3.5 * ui);
 }
 
 /// S8 换背景预览：背景（纯色 或 图片 cover + 亮度）→ 抠图（contain）
@@ -276,6 +280,7 @@ pub fn build_refine_fit(
     target_w: f64,
     target_h: f64,
     theme: &Theme,
+    ui: f64,
 ) {
     let w = cut.width();
     let h = cut.height();
@@ -284,13 +289,13 @@ pub fn build_refine_fit(
     let dy = (target_h - h * scale) * 0.5;
     let tr = Affine::translate((dx, dy)).then_scale(scale);
 
-    draw_checkerboard(ctx, target_w, target_h, checker_cell(target_w), theme);
+    draw_checkerboard(ctx, target_w, target_h, checker_cell(target_w, ui), theme);
     draw_image(ctx, cut, tr);
 
     if let Some((cx, cy, r)) = cursor {
         if r > 0.5 {
             ctx.set_paint(color(if erase { theme.pink } else { 0xFF2F_B89B }));
-            ctx.fill_path(&ring_path((cx, cy), r, 2.5));
+            ctx.fill_path(&ring_path((cx, cy), r, 2.5 * ui));
         }
     }
 }
@@ -306,7 +311,7 @@ mod tests {
         let cut = pixmap_from_rgba(vec![128; 200 * 120 * 4], 200, 120, true);
 
         let mut ctx = RenderContext::new(200, 120);
-        build_editor_scene(&mut ctx, &ImageHandle::new(photo, false), &ImageHandle::new(cut, true), 0.34, &Theme::default());
+        build_editor_scene(&mut ctx, &ImageHandle::new(photo, false), &ImageHandle::new(cut, true), 0.34, &Theme::default(), 2.0);
 
         let mut resources = Resources::new();
         let mut buf = vec![0u8; 200 * 120 * 4];

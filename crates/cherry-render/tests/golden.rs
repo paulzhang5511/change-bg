@@ -96,6 +96,7 @@ fn s6_editor_fit_matches_golden() {
             0.34,
             w, h,
             &Theme::default(),
+            1.0,
         );
     });
     check("s6_editor", &img);
@@ -128,6 +129,7 @@ fn s9_refine_matches_golden() {
             true,
             w, h,
             &Theme::default(),
+            1.0,
         );
     });
     check("s9_refine", &img);

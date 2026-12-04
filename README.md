@@ -147,7 +147,7 @@ struct CpuCanvas { ctx: RenderContext, resources: Resources, width: u32, height:
 
 | JNI | 作用 |
 |---|---|
-| `nativeInit(w,h)` | 建 `CpuCanvas`（`RenderContext` + `Resources` + 输出缓冲） |
+| `nativeInit(w,h,density)` | 建 `CpuCanvas`（`RenderContext` + `Resources` + 输出缓冲），`density` 为 Android 设备密度 |
 | `nativeSetImages(photo, cut)` | 把两份 RGBA 字节转成 `ImageHandle`（`Pixmap` 直采样，无纹理上传） |
 | `nativeRenderBytes(frac)` | S6 编辑器一帧：棋盘 + 抠图 + 左原图 + 分割线/把手 → RGBA 字节 |
 | `nativeUpdateCut(px,w,h)` | S9 精修换笔后只换抠图 `Pixmap` |
@@ -155,6 +155,29 @@ struct CpuCanvas { ctx: RenderContext, resources: Resources, width: u32, height:
 | `nativeRenderBgBytes(argb,useImage,bright)` | S8 换背景预览：纯色底 / 图片 cover + 亮度，再叠抠图 |
 | `nativeResize(w,h)` / `nativeRelease()` | 重建画布 / 释放 |
 | `nativeLastRenderMs()` | 最近一帧总耗时（ms），给 App 侧埋点 |
+
+#### DPI：画布用像素，屏幕元素用 dp
+
+vello 画布接收的是 Compose `onSizeChanged` 的**像素**尺寸（`IntSize` 本身就是 px），图片按自身像素绘制、
+按比例缩放，所以不同 dpi 下图片与棋盘格比例天然一致。但分割线、拖拽把手、画笔圆环这些「屏幕元素」
+早期是按像素写死的（2.4px 线、17px 把手、2.5px 圆环），高 dpi 设备上会细成一根发丝、低 dpi 上又偏粗。
+
+现在 `nativeInit(w,h,density)` 会把 `LocalDensity.current.density` 传进 Rust，`CpuCanvas.ui` 保存这个倍率，
+渲染时按 dp 换算：
+
+| 元素 | dp 值 | 说明 |
+|---|---|---|
+| 对比分割线 | 1.2dp 半宽（2.4dp 粗） | `Rect::new(split-1.2*ui, …)` |
+| 拖拽把手 | 10dp / 7.5dp / 3.5dp 三层同心圆 | 跟「32dp 芯片」同量级 |
+| 精修画笔环 | 2.5dp 描边 | 半径本身是位图像素，跟着图片缩放 |
+| 棋盘格下限 | 8dp | 边长仍按画布宽度 1/18 走 |
+
+Compose 侧的笔刷半径也从「硬编码 60px」改成 `24dp`（`brushSize * 24dp`），再按 `位图宽/视图宽`
+换算成位图像素，`paintAt` 与 vello 预览共用同一套换算。密度变化时 `LaunchedEffect` 的 key 含
+`density`，会重建画布。
+
+单测 `cargo test -p cherry-render --test dpi` 固定验证：同一画布尺寸下 1x 与 3x 的分割线、把手、
+画笔环厚度都按密度成比例放大（实测 2→6px、18→56px、2→7px）。
 
 Kotlin 侧 `com.changebg.render.VelloPreview` 把字节转 `Bitmap` 交给 Compose `Image`，失败自动回落到
 原来的 Compose `Canvas` 绘制（`onFail → gpuOk=false`）。Kotlin 侧用 `Channel.CONFLATED` 收敛重绘请求
