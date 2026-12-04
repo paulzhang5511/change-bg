@@ -13,7 +13,7 @@ crates/
     process.rs      高层流水线（CLI 与 FFI 共用），支持复用 Segmenter 批量处理
   change-bg-cli/    PC 命令行（静态链接 ONNX Runtime，构建时自动下载）
   change-bg-ffi/    C ABI + JNI 绑定（cdylib/staticlib）
-  cherry-render/    App 侧 2D 画布（vello 0.4）：GPU(vello_gpu/wgpu 30) + CPU(vello_cpu) 双后端
+  cherry-render/    App 侧 2D 画布（vello_cpu 0.4，纯 CPU 光栅化，单一路径）
 android/            ChangeBg.kt 封装、jniLibs 产物、接入文档（android/README.md）
 scripts/build-android.sh   cargo-ndk 交叉编译 arm64-v8a / armeabi-v7a / x86_64
 ```
@@ -106,83 +106,87 @@ FFI 两种链接方式：`--features dynamic`（默认，Android 用，运行时
 
 批量处理复用 `Segmenter` 可摊薄加载成本。质量优先用 birefnet（或速度更快的 rmbg-1.4），速度优先用 ormbg / u2net / u2netp。
 
-## App 画布：vello 0.4 双后端（cherry-render）
+## App 画布：vello_cpu 0.4 纯 CPU 光栅化（cherry-render）
 
-编辑器（S6 预览 / S9 精修 / S8 背景合成）的图层不再依赖 Compose 逐帧 `drawBitmap`，改由
-`crates/cherry-render` 组织成同一份场景，渲染到两条后端：
+编辑器（S6 预览 / S9 精修 / S8 背景合成）的图层不再依赖 Compose 逐帧 `drawBitmap`，统一由
+`crates/cherry-render` 组织成同一份场景，交给 `vello_cpu = "0.4.0"` 光栅化。早期曾有
+`vello_gpu 0.4 + wgpu 30` 的 GPU 后端（SurfaceView/TextureView 上屏不可见、`ImageSource::Pixmap`
+不被 GPU 支持、本机 Metal 编译计算着色器失败等），已整体删除，只保留一条 CPU 路径：
 
-| 后端 | crate | 用途 |
-|---|---|---|
-| GPU | `vello_gpu = "0.4.0"` + `wgpu = "30"` | Android（Vulkan）/ 桌面 Metal、DX12 |
-| CPU | `vello_cpu = "0.4.0"` | 老 GPU 兜底、桌面对照、CI 出图 |
+| 依赖 | 说明 |
+|---|---|
+| `vello_cpu = "0.4.0"` | 唯一渲染后端；`kurbo`/`peniko` 从其 re-export 取，代码里不再单独依赖 |
 
 ```bash
-# 桌面对照图（CPU 后端，无需显卡）
+# 桌面对照图（无需显卡）
 cargo run -p cherry-render --example cpu_preview -- design/assets/portrait.jpg design/assets/cut_portrait.png examples/cherry_vello_cpu.png
-# GPU 离屏渲染（需可编译 vello 计算着色器的 GPU）
-cargo run -p cherry-render --example offscreen
-# 不同画布尺寸的 CPU 光栅化耗时
+# 不同画布尺寸的光栅化耗时
 cargo run --release -p cherry-render --example bench
-# 预览像素回归（S6/S8/S9 三张基准图，CPU 后端跑，无需 GPU）
+# 预览像素回归（S6/S8/S9 三张基准图）
 cargo test -p cherry-render --test golden
 # 布局/配色改动后刷新基准
 CHERRY_GOLDEN_REFRESH=1 cargo test -p cherry-render --test golden
 ```
 
-实测（本机 2015 款 Intel Iris Pro / macOS）：
+实测（本机 2015 款 Intel Iris Pro / macOS）：1067×600 **12 ms**、2048×2048 **20 ms**、
+3000×4000 **63 ms**。
 
-- CPU 光栅化：1067×600 **13 ms**、2048×2048 **45 ms**、3000×4000 **133 ms**；
-- 该机 Metal 编译器对 vello 的 image/blur 计算着色器报 `Compiler attempted an internal error`，
-  `full_image_support` 打不开；因此桌面对照走 CPU，GPU 路径以 `aarch64-linux-android` 编译通过 +
-  真机（Adreno/Mali Vulkan）验证，见 `android/README.md`。
+### Android 接入：JNI + 复用缓冲的 CPU 光栅化
 
-其他要点：
+`crates/cherry-render/src/android.rs` 把同一份场景接到 App，全部用一个 `CpuCanvas`：
 
-- `vello_gpu 0.4` 与旧版差异：`Renderer::new(device, queue, config)`、`render(..., RenderOptions)`，
-  `Scene` 改成 `set_paint(...)` + `fill_path/fill_rect` 状态式绘制；
-- 需要 `full_image_support` 才能做图片采样；`blurred_rounded_rect`/`gradient_sweep` 等可按需裁剪包体；
-- **`ImageSource::Pixmap` 只支持 CPU 后端**：vello_gpu 传 pixmap 会 panic
-  `pixmap image sources are not supported by Vello GPU`，GPU 侧必须
-  `ImageSource::external_texture(TextureId(id), TextureRegion::Full, may_have_transparency)`
-  并在 render 时往 `TextureBindings` 里塞对应 `wgpu::TextureView`。
+```rust
+struct CpuCanvas { ctx: RenderContext, resources: Resources, width: u32, height: u32, buf: Vec<u8> }
+```
 
-### Android 接入：JNI 离屏渲染 + 读回
+`ctx` / `resources` / 输出缓冲 `buf`（`w*h*4`，约 5MB）都跨帧复用，每帧只做：
 
-`crates/cherry-render/src/android.rs` 把同一份场景接到 App：
+1. `ctx.reset()` → 重新组织场景（`build(ctx, w, h)`）；
+2. `ctx.flush()` —— 记为「场景」耗时；
+3. `PixmapMut::new(w, h, &mut buf)` + `ctx.render(target, resources)` —— 记为「光栅」耗时。
 
 | JNI | 作用 |
 |---|---|
-| `nativeInit(w,h)` | 建 Vulkan(WGPU) device + `Renderer`（Rgba8UnormSrgb 离屏目标） |
-| `nativeSetImages(photo, cut)` | 上传两张图为纹理（`queue.write_texture`），持有 `TextureBindings` 引用 |
-| `nativeRenderBytes(frac)` | 渲染一帧 → 读回 RGBA 字节（行已去 256 对齐 padding） |
-| `nativeUpdateCut(px,w,h)` | S9 精修换笔后只重传抠图纹理 |
-| `nativeRenderRefineBytes(cx,cy,r,erase)` | S9 精修一帧：棋盘格 + 抠图 + 画笔圆环（`fill_ring` 用反向内圆挖空） |
+| `nativeInit(w,h)` | 建 `CpuCanvas`（`RenderContext` + `Resources` + 输出缓冲） |
+| `nativeSetImages(photo, cut)` | 把两份 RGBA 字节转成 `ImageHandle`（`Pixmap` 直采样，无纹理上传） |
+| `nativeRenderBytes(frac)` | S6 编辑器一帧：棋盘 + 抠图 + 左原图 + 分割线/把手 → RGBA 字节 |
+| `nativeUpdateCut(px,w,h)` | S9 精修换笔后只换抠图 `Pixmap` |
+| `nativeRenderRefineBytes(cx,cy,r,erase)` | S9 精修一帧：棋盘格 + 抠图 + 画笔圆环（`ring_path` 用反向内圆挖空） |
 | `nativeRenderBgBytes(argb,useImage,bright)` | S8 换背景预览：纯色底 / 图片 cover + 亮度，再叠抠图 |
-| `nativeResize(w,h)` / `nativeRelease()` | 重建目标 / 释放 |
+| `nativeResize(w,h)` / `nativeRelease()` | 重建画布 / 释放 |
+| `nativeLastRenderMs()` | 最近一帧总耗时（ms），给 App 侧埋点 |
 
 Kotlin 侧 `com.changebg.render.VelloPreview` 把字节转 `Bitmap` 交给 Compose `Image`，失败自动回落到
-原来的 Compose `Canvas` 绘制（`onFail → gpuOk=false`）。
+原来的 Compose `Canvas` 绘制（`onFail → gpuOk=false`）。Kotlin 侧用 `Channel.CONFLATED` 收敛重绘请求
+（拖动时只画最新一帧，抬手一定补画最后一帧），笔刷仍直接改 `Bitmap`，改完再传字节保证屏幕与导出一致。
 
-为什么不用 SurfaceView/TextureView 直接上屏：两种容器都试过，`nativeRender` 每帧成功返回、
-无 wgpu validation 错误、无 panic，但画面上永远看不到内容（连"整屏纯粉"调试帧也不可见），
-SurfaceView 只给出黑底（`setZOrderMediaOverlay` 也一样）。定位是帧没有进入窗口合成，排查成本高；
-编辑器只在拖动/换底时重绘，离屏渲染 + 回读更稳，也顺带保住了 Compose 的圆角裁剪与徽标叠层。
+真机实测（OPPO PFJM10，Android 13，996×1327 画布）：
 
-Kotlin 侧用 `Channel.CONFLATED` 收敛重绘请求（拖动时只画最新一帧，抬手一定补画最后一帧），
-笔刷仍直接改 `Bitmap`，改完再重传纹理，保证屏幕与导出像素一致。
+| 场景 | 场景耗时 | 光栅耗时 | 合计 |
+|---|---|---|---|
+| S6 编辑器（996×1327） | 0.1–0.3 ms | 6–9 ms | **6.3–9.5 ms** |
+| S9 精修（996×560） | 0.0–0.3 ms | 4.5–5.2 ms | **4.6–5.3 ms** |
+| S8 换背景（996×560） | 0.0–0.1 ms | 4.2–7.9 ms | **4.2–8.0 ms** |
 
-真机实测（OPPO PFJM10 / Adreno 642L / Vulkan，996×1327 画布）：编辑器每帧 **10–14 ms**、精修每帧
-**5–9 ms**（含 readback + 纹理重传），拖动分割线与画笔都跟手；首次 init + 上传两张 1067×600 纹理约 40 ms。
+比之前的 GPU 离屏 + 回读（编辑器 10–14 ms、精修 5–9 ms）更快，且省掉了每帧纹理上传。
 
-渲染耗时埋点：Rust 侧 `LAST_MICROS` 记录每帧（含 readback）耗时，`nativeLastRenderMs()` 暴露给 Kotlin，
-设置页「GPU 画布」卡片显示最近一帧毫秒数与累计帧数（真机 996×1327 编辑页实测 11–14 ms）。
+性能埋点：每帧一行 log（tag `CherryRender`）：
+
+```
+editor 996x1327：场景 0.2ms + 光栅 8.0ms = 8.2ms
+refine 996x560：场景 0.1ms + 光栅 5.1ms = 5.1ms
+bg 996x560：场景 0.0ms + 光栅 4.2ms = 4.2ms
+```
+
+`adb logcat -s CherryRender:*` 即可看三段耗时。Rust 侧 `LAST_MICROS` 同时记总耗时，
+设置页「vello 画布」卡片显示最近一帧毫秒数与累计帧数。
 
 S9 精修的「撤销 / 重做 / 重置全部」用 8 步位图快照实现（每笔落笔前存一份 1067×600 ARGB，
-约 2.5MB/份），撤销后 `working` 换新 Bitmap，vello 画布随之重建并重传纹理，屏幕与导出保持一致。
+约 2.5MB/份），撤销后 `working` 换新 Bitmap，画布侧的 `Pixmap` 随之替换，屏幕与导出保持一致。
 
 S8 换背景预览也走这套画布：纯色底 / 背景图（cover 裁切 + 亮度白纱）→ 抠图。模糊滑杆在预览里用
 「先降采样再放大」近似（`factor = 1/(1+9*blur)`），导出仍走 `compositeOnImage` 的真实高斯；这样滑杆
-拖动时每帧只有一次纹理上传 + 一次 10 ms 渲染。
+拖动时每帧只有一次 `Pixmap` 替换 + 一次几毫秒的光栅化。
 
 ## 许可
 

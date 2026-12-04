@@ -346,10 +346,10 @@ fun SettingsScreen(state: CherryState, onBack: () -> Unit, onOpenWorks: () -> Un
             }
             Spacer(Modifier.height(12.dp))
             SoftCard {
-                LabelRow("GPU 画布", if (com.changebg.render.VelloStats.lastMs > 0f) "${"%.1f".format(com.changebg.render.VelloStats.lastMs)} ms / 帧" else "未渲染")
+                LabelRow("vello 画布", if (com.changebg.render.VelloStats.lastMs > 0f) "${"%.1f".format(com.changebg.render.VelloStats.lastMs)} ms / 帧" else "未渲染")
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "vello 0.4 · wgpu 30 · Vulkan 离屏渲染 + 回读；已绘制 ${com.changebg.render.VelloStats.frames} 帧",
+                    "vello_cpu 0.4 纯 CPU 光栅化（场景 + 光栅复用缓冲）；已绘制 ${com.changebg.render.VelloStats.frames} 帧",
                     fontSize = 10.sp, color = Ink3, lineHeight = 15.sp,
                 )
             }

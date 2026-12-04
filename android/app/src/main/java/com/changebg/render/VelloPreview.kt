@@ -34,7 +34,7 @@ object VelloStats {
     }
 }
 
-/** vello_gpu 渲染器（Rust 侧 crates/cherry-render/src/android.rs，日志 tag CherryVello） */
+/** vello 画布桥（Rust 侧 crates/cherry-render/src/android.rs，纯 CPU 光栅化，日志 tag CherryRender） */
 object VelloNative {
     val loaded: Boolean = runCatching { System.loadLibrary("cherry_render") }.isSuccess
 
@@ -59,8 +59,8 @@ private fun Bitmap.toRgba(): ByteArray {
 }
 
 /**
- * 用 vello_gpu 离屏渲染 S6 预览（棋盘 + 抠图 + 左侧原图 + 分割线），
- * Rust 端读回 RGBA，这里转 Bitmap 交给 Compose 画。
+ * 用 vello_cpu 光栅化 S6 预览（棋盘 + 抠图 + 左侧原图 + 分割线），
+ * Rust 端把 RGBA 输出缓冲直接交给 Compose 转 Bitmap 画。
  */
 @Composable
 fun VelloPreview(
@@ -119,8 +119,8 @@ fun VelloPreview(
 }
 
 /**
- * S9 精修预览：棋盘格 + 抠图 + 画笔光标全部走 vello GPU。
- * `rev` 每次落笔自增，触发抠图纹理重传（笔刷直接改 Bitmap，这里保证跟屏幕一致）。
+ * S9 精修预览：棋盘格 + 抠图 + 画笔光标全部走 vello_cpu。
+ * `rev` 每次落笔自增，触发抠图位图重传（笔刷直接改 Bitmap，这里保证跟屏幕一致）。
  */
 @Composable
 fun VelloRefine(
@@ -193,7 +193,7 @@ fun VelloRefine(
     }
 }
 
-/** S8 换背景预览：背景（纯色 / 图片 cover + 亮度）+ 抠图，走 vello GPU */
+/** S8 换背景预览：背景（纯色 / 图片 cover + 亮度）+ 抠图，走 vello_cpu */
 @Composable
 fun VelloBg(
     cut: Bitmap,
@@ -222,7 +222,7 @@ fun VelloBg(
         }
     }
 
-    // 模糊预览用「降采样再放大」近似：vello 0.4 的 GPU 高斯还是实验性接口
+    // 模糊预览用「降采样再放大」近似：逐帧跑真实高斯会让 CPU 光栅化超时
     val bgSource = remember(bg, blur) {
         if (bg == null || blur <= 0.01f) bg
         else {
