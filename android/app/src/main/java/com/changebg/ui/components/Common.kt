@@ -58,7 +58,8 @@ import com.changebg.ui.theme.PinkDeep
 import com.changebg.ui.theme.PinkPale
 import com.changebg.ui.theme.PinkSoft
 
-val PinkBrush = Brush.horizontalGradient(listOf(Color(0xFFFF9EBB), PinkDeep))
+val PinkBrush: Brush
+    get() = Brush.horizontalGradient(listOf(PinkSoft, PinkDeep))
 val MintBrush = Brush.horizontalGradient(listOf(Color(0xFFA9E8CF), Color(0xFF5CC9A0)))
 
 /** 页面底色：顶部粉雾 → 奶油底 → 香芋淡紫，对应设计稿 body 的多点径向渐变。 */

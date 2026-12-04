@@ -45,6 +45,7 @@ import com.changebg.ui.screens.BgImageScreen
 import com.changebg.ui.screens.EditorScreen
 import com.changebg.ui.screens.ExportScreen
 import com.changebg.ui.screens.HomeScreen
+import com.changebg.ui.screens.IdPhotoScreen
 import com.changebg.ui.screens.LaunchScreen
 import com.changebg.ui.screens.OnboardingScreen
 import com.changebg.ui.screens.PickerScreen
@@ -118,6 +119,19 @@ private fun AppRoot(state: CherryState) {
             state.route = Route.Batch
         }
     }
+    val batchBgPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val bmp = withContext(Dispatchers.IO) {
+                    runCatching { ImageUtils.loadSampled(context, uri, 1400) }.getOrNull()
+                }
+                if (bmp != null) {
+                    state.batchBgImage = bmp
+                    state.say("已选择批量背景图")
+                }
+            }
+        }
+    }
     var cameraUri by remember { androidx.compose.runtime.mutableStateOf<Uri?>(null) }
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val uri = cameraUri
@@ -140,6 +154,7 @@ private fun AppRoot(state: CherryState) {
         state.route = when (state.route) {
             Route.Onboarding -> Route.Home
             Route.Picker, Route.Batch, Route.Works, Route.Settings -> Route.Home
+            Route.IdPhoto -> Route.Home
             Route.Processing -> Route.Picker
             Route.Editor -> Route.Home
             Route.BgColor, Route.BgImage, Route.Refine -> Route.Editor
@@ -164,6 +179,14 @@ private fun AppRoot(state: CherryState) {
                 onOpenBatch = {
                     state.route = Route.Batch
                 },
+                onOpenIdPhoto = {
+                    if (state.cutout != null) {
+                        state.route = Route.IdPhoto
+                    } else {
+                        state.pendingIdPhoto = true
+                        state.route = Route.Picker
+                    }
+                },
             )
 
             Route.Picker -> PickerScreen(
@@ -184,7 +207,14 @@ private fun AppRoot(state: CherryState) {
                     state.running = false
                     state.route = Route.Home
                 },
-                onDone = { state.route = Route.Editor },
+                onDone = {
+                    state.route = if (state.pendingIdPhoto) {
+                        state.pendingIdPhoto = false
+                        Route.IdPhoto
+                    } else {
+                        Route.Editor
+                    }
+                },
             )
 
             Route.Editor -> EditorScreen(
@@ -228,6 +258,12 @@ private fun AppRoot(state: CherryState) {
 
             Route.Refine -> RefineScreen(state) { state.route = Route.Editor }
 
+            Route.IdPhoto -> IdPhotoScreen(
+                state = state,
+                onBack = { state.route = Route.Home },
+                onPickGallery = { pickFromGallery() },
+            )
+
             Route.Export -> ExportScreen(
                 state = state,
                 onBack = { state.route = Route.Editor },
@@ -239,6 +275,7 @@ private fun AppRoot(state: CherryState) {
                 onBack = { state.route = Route.Home },
                 onPickMore = { multiPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 onExport = { state.route = Route.Works },
+                onPickBgImage = { batchBgPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             )
 
             Route.Works -> WorksScreen(

@@ -88,8 +88,10 @@ fun BatchScreen(
     onBack: () -> Unit,
     onPickMore: () -> Unit,
     onExport: () -> Unit,
+    onPickBgImage: () -> Unit = {},
 ) {
     var transparent by remember { mutableStateOf(true) }
+    var useImage by remember { mutableStateOf(false) }
     val items = state.batch
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
         CherryAppBar(
@@ -102,13 +104,39 @@ fun BatchScreen(
             SoftCard {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("统一背景", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Ink2)
-                    Text(if (transparent) "透明底 PNG" else "纯色底", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = PinkDeep)
+                    Text(
+                        when {
+                            useImage -> "图片背景"
+                            transparent -> "透明底 PNG"
+                            else -> "纯色底"
+                        },
+                        fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = PinkDeep,
+                    )
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    PillChip("▦ 透明", selected = transparent, onClick = { transparent = true })
-                    PillChip("🎨 纯色", selected = !transparent, onClick = { transparent = false })
-                    PillChip("🏞 图片", onClick = { state.say("批量图片背景规划中") })
+                    PillChip("▦ 透明", selected = transparent, onClick = { transparent = true; useImage = false })
+                    PillChip("🎨 纯色", selected = !transparent && !useImage, onClick = { transparent = false; useImage = false })
+                    PillChip("🏞 图片", selected = useImage, onClick = { transparent = false; useImage = true; onPickBgImage() })
+                }
+                if (useImage) {
+                    Spacer(Modifier.height(9.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(38.dp).clip(RoundedCornerShape(9.dp)).border(1.dp, Line, RoundedCornerShape(9.dp)),
+                        ) {
+                            state.batchBgImage?.let {
+                                Image(it.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            } ?: Box(Modifier.fillMaxSize().background(com.changebg.ui.theme.PinkPale), contentAlignment = Alignment.Center) {
+                                Text("＋", fontSize = 14.sp, color = PinkDeep)
+                            }
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (state.batchBgImage == null) "选择一张背景图，全部照片统一套用" else "已选择背景图 · 点击可更换",
+                            fontSize = 10.5.sp, color = Ink3,
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -160,7 +188,12 @@ fun BatchScreen(
                 if (state.batchRunning) "处理中…" else "开始批量处理",
                 modifier = Modifier.weight(2f),
                 enabled = items.isNotEmpty() && !state.batchRunning,
-                onClick = { state.runBatch(items, state.bgColor, transparent) },
+                onClick = {
+                    state.runBatch(
+                        items, state.bgColor, transparent && !useImage,
+                        if (useImage) state.batchBgImage else null,
+                    )
+                },
             )
         }
         Spacer(Modifier.height(12.dp))
@@ -306,20 +339,29 @@ fun SettingsScreen(state: CherryState, onBack: () -> Unit, onOpenWorks: () -> Un
                 Text("主题色", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Ink2)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    listOf(
-                        Color(0xFFFF7FA5), com.changebg.ui.theme.Mint, com.changebg.ui.theme.Lav,
-                        com.changebg.ui.theme.Sky, com.changebg.ui.theme.Butter,
-                    ).forEachIndexed { i, c ->
+                    com.changebg.ui.theme.ThemePresets.forEach { preset ->
                         Box(
                             Modifier
                                 .size(28.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(c)
-                                .border(if (i == 0) 2.5.dp else 0.dp, if (i == 0) Pink else Color.Transparent, RoundedCornerShape(10.dp))
-                                .clickable { state.say("多主题切换规划中，当前固定草莓粉") },
+                                .background(preset.swatch)
+                                .border(
+                                    if (preset.id == state.themeId) 2.5.dp else 0.dp,
+                                    if (preset.id == state.themeId) Pink else Color.Transparent,
+                                    RoundedCornerShape(10.dp),
+                                )
+                                .clickable {
+                                    state.useTheme(preset.id)
+                                    state.say("已切换主题：${preset.title}")
+                                },
                         )
                     }
                 }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "当前：${com.changebg.ui.theme.themeById(state.themeId).title} · 全部浅色，无深色块",
+                    fontSize = 10.sp, color = Ink3,
+                )
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("界面模式", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Ink2)

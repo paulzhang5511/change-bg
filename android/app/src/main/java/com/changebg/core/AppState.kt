@@ -14,7 +14,7 @@ import kotlinx.coroutines.withContext
 
 enum class Route {
     Splash, Onboarding, Home, Picker, Processing, Editor, BgColor, BgImage, Refine, Export,
-    Batch, Works, Settings,
+    Batch, Works, Settings, IdPhoto,
 }
 
 data class BatchItem(
@@ -37,6 +37,9 @@ class CherryState(val appContext: Context) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private val prefs = appContext.getSharedPreferences("cherry_prefs", Context.MODE_PRIVATE)
+
+    // 主题（多主题切换）
+    var themeId by mutableStateOf(prefs.getString("theme", "strawberry") ?: "strawberry")
 
     var route by mutableStateOf(Route.Splash)
     var onboarded by mutableStateOf(prefs.getString("onboarded", null) != null)
@@ -65,11 +68,16 @@ class CherryState(val appContext: Context) {
     // 精修
     var brushSize by mutableStateOf(0.44f)
     var eraseMode by mutableStateOf(true)
+    var smartMode by mutableStateOf(false)
+
+    // 证件照：选图后直达证件照页
+    var pendingIdPhoto by mutableStateOf(false)
 
     // 作品
     var works by mutableStateOf(WorksRepo.load(appContext))
 
     // 批量
+    var batchBgImage by mutableStateOf<Bitmap?>(null)
     var batch by mutableStateOf(listOf<BatchItem>())
     var batchRunning by mutableStateOf(false)
     var batchDone by mutableStateOf(0)
@@ -91,6 +99,16 @@ class CherryState(val appContext: Context) {
             kotlinx.coroutines.delay(2200)
             if (toast == msg) toast = null
         }
+    }
+
+    init {
+        com.changebg.ui.theme.applyTheme(com.changebg.ui.theme.themeById(themeId))
+    }
+
+    fun useTheme(id: String) {
+        themeId = id
+        com.changebg.ui.theme.applyTheme(com.changebg.ui.theme.themeById(id))
+        prefs.edit().putString("theme", id).apply()
     }
 
     fun markOnboarded() {
@@ -219,7 +237,7 @@ class CherryState(val appContext: Context) {
     }
 
     /** 批量：顺序处理队列，逐张更新状态。 */
-    fun runBatch(queue: List<BatchItem>, bg: Int?, transparent: Boolean = true) {
+    fun runBatch(queue: List<BatchItem>, bg: Int?, transparent: Boolean = true, bgImage: Bitmap? = null) {
         batch = queue
         batchRunning = true
         batchDone = 0
@@ -237,9 +255,20 @@ class CherryState(val appContext: Context) {
                         Engine.cutout(appContext, src, defaultKind)
                     }
                     val out = java.io.File(appContext.filesDir, "works/batch_${System.currentTimeMillis()}.png")
-                    val finalBmp = if (transparent) cut else bg?.let { ImageUtils.compositeOnColor(cut, it) } ?: cut
+                    val finalBmp = when {
+                        transparent -> cut
+                        bgImage != null -> ImageUtils.compositeOnImage(cut, bgImage)
+                        else -> bg?.let { ImageUtils.compositeOnColor(cut, it) } ?: cut
+                    }
                     ImageUtils.savePng(finalBmp, out)
-                    WorksRepo.add(appContext, finalBmp, null, defaultKind, item.name, bg, if (transparent) "透明底" else "换底色")
+                    WorksRepo.add(
+                        appContext, finalBmp, null, defaultKind, item.name, bg,
+                        when {
+                            transparent -> "透明底"
+                            bgImage != null -> "图片背景"
+                            else -> "换底色"
+                        },
+                    )
                     list = list.toMutableList().also {
                         it[i] = it[i].copy(status = BatchItem.ST_DONE, outPath = out.absolutePath)
                     }

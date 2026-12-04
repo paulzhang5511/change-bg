@@ -94,6 +94,7 @@ fun HomeScreen(
     onOpenWorks: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenBatch: () -> Unit,
+    onOpenIdPhoto: () -> Unit = {},
 ) {
     var sampleThumbs by remember { mutableStateOf<List<android.graphics.Bitmap>>(emptyList()) }
     var workThumbs by remember { mutableStateOf<List<android.graphics.Bitmap>>(emptyList()) }
@@ -115,7 +116,7 @@ fun HomeScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(0f to Color(0xFFFFEEF5), 0.4f to Bg, 1f to Color(0xFFF8F2FD)))
+            .background(Brush.verticalGradient(0f to PinkPale, 0.4f to Bg, 1f to Bg))
             .statusBarsPadding(),
     ) {
         Row(
@@ -124,7 +125,7 @@ fun HomeScreen(
         ) {
             Box(
                 Modifier.size(26.dp).clip(RoundedCornerShape(9.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFFFF9EBB), PinkDeep))),
+                    .background(Brush.linearGradient(listOf(PinkSoft, PinkDeep))),
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Rounded.ContentCut, null, tint = Color.White, modifier = Modifier.size(14.dp)) }
             Spacer(Modifier.width(8.dp))
@@ -140,7 +141,7 @@ fun HomeScreen(
                     .fillMaxWidth()
                     .shadow(10.dp, RoundedCornerShape(18.dp), ambientColor = Pink.copy(alpha = .14f), spotColor = Pink.copy(alpha = .16f))
                     .clip(RoundedCornerShape(18.dp))
-                    .background(Brush.horizontalGradient(listOf(Color(0xFFFFE4EE), Color(0xFFFFF6F9))))
+                    .background(Brush.horizontalGradient(listOf(PinkPale, Bg)))
                     .border(1.dp, PinkSoft, RoundedCornerShape(18.dp))
                     .padding(16.dp),
             ) {
@@ -156,8 +157,8 @@ fun HomeScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 QuickEntry("换个背景", "纯色 · 图片", Icons.Rounded.Style, LavPale, LavInk, Modifier.weight(1f)) { onPickGallery() }
                 QuickEntry("批量处理", "最多 50 张", Icons.Rounded.Dataset, MintPale, MintInk, Modifier.weight(1f)) { onOpenBatch() }
-                QuickEntry("证件照", "即将上线", Icons.Rounded.Badge, ButterPale, ButterInk, Modifier.weight(1f)) {
-                    state.say("证件照功能规划中")
+                QuickEntry("证件照", "一寸 · 二寸", Icons.Rounded.Badge, ButterPale, ButterInk, Modifier.weight(1f)) {
+                    onOpenIdPhoto()
                 }
             }
             Spacer(Modifier.height(16.dp))

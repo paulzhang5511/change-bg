@@ -59,6 +59,7 @@ import com.changebg.ui.theme.MintInk
 import com.changebg.ui.theme.MintLine
 import com.changebg.ui.theme.MintPale
 import com.changebg.ui.theme.PinkDeep
+import com.changebg.ui.theme.PinkSoft
 import com.changebg.ui.theme.PinkPale
 import kotlinx.coroutines.delay
 
@@ -91,7 +92,7 @@ fun LaunchScreen(state: CherryState, onNext: () -> Unit) {
                     .size(96.dp)
                     .shadow(22.dp, RoundedCornerShape(30.dp), ambientColor = PinkDeep.copy(alpha = .35f), spotColor = PinkDeep.copy(alpha = .4f))
                     .clip(RoundedCornerShape(30.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFFFF9EBB), PinkDeep))),
+                    .background(Brush.linearGradient(listOf(PinkSoft, PinkDeep))),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.Rounded.ContentCut, null, tint = Color.White, modifier = Modifier.size(46.dp))

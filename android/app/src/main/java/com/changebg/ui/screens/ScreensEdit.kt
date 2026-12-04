@@ -97,6 +97,7 @@ import com.changebg.ui.components.SoftCard
 import com.changebg.ui.components.SoftSlider
 import com.changebg.ui.components.checkerboard
 import com.changebg.ui.theme.Bg
+import com.changebg.ui.theme.ButterInk
 import com.changebg.ui.theme.Card
 import com.changebg.ui.theme.Ink
 import com.changebg.ui.theme.Ink2
@@ -247,6 +248,8 @@ fun EditorScreen(
     )
     var compare by remember { mutableStateOf(0.34f) }
     var dragTo by remember { mutableStateOf(false) }
+    var cropOpen by remember { mutableStateOf(false) }
+    var shadowOpen by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
         CherryAppBar(title = "编辑结果", onBack = onBack) {
@@ -344,14 +347,50 @@ fun EditorScreen(
         ) {
             ToolTab("换背景", Icons.Rounded.Palette, true, onClick = onBgColor)
             ToolTab("精修", Icons.Rounded.Brush, false, onClick = onRefine)
-            ToolTab("裁剪", Icons.Rounded.Crop, false) { state.say("裁剪功能规划中") }
-            ToolTab("阴影", Icons.Rounded.WbSunny, false, dim = true) { state.say("智能投影规划中") }
+            ToolTab("裁剪", Icons.Rounded.Crop, false) { cropOpen = true }
+            ToolTab("阴影", Icons.Rounded.WbSunny, state.edited != null) { shadowOpen = true }
         }
         GradientButton(
             "导出",
             icon = Icons.Rounded.Download,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             onClick = onExport,
+        )
+    }
+
+    if (cropOpen) {
+        CropDialog(onDismiss = { cropOpen = false }) { ratio, label ->
+            cropOpen = false
+            val base = state.cutout
+            if (base != null) {
+                val cropped = runCatching { com.changebg.core.Effects.cropToAspect(base, ratio) }.getOrNull()
+                if (cropped != null) {
+                    state.cutout = cropped
+                    state.edited = null
+                    state.say("已裁剪为 $label")
+                }
+            }
+        }
+    }
+    if (shadowOpen) {
+        ShadowDialog(
+            onDismiss = { shadowOpen = false },
+            onApply = { strength, offset, _ ->
+                shadowOpen = false
+                val base = state.cutout
+                if (base != null) {
+                    val radius = base.width * 0.02f + 4f
+                    state.edited = com.changebg.core.Effects.addShadow(
+                        base, radius, base.height * offset, strength,
+                    )
+                    state.say("已应用智能投影")
+                }
+            },
+            onRemove = {
+                shadowOpen = false
+                state.edited = null
+                state.say("已移除投影")
+            },
         )
     }
 }
@@ -372,6 +411,7 @@ fun BgColorScreen(state: CherryState, onBack: () -> Unit, onPickImage: () -> Uni
         mutableIntStateOf(MacaronSwatches.indexOfFirst { it.toArgb() == state.bgColor }.takeIf { it >= 0 } ?: 0)
     }
     var feather by remember { mutableStateOf(state.feather.toFloat()) }
+    var pickOpen by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
         CherryAppBar(title = "换背景", onBack = onBack) {
@@ -430,7 +470,7 @@ fun BgColorScreen(state: CherryState, onBack: () -> Unit, onPickImage: () -> Uni
                                     listOf(Color(0xFFFF9EBB), Color(0xFFFFE29A), Color(0xFFA8E6CF), Color(0xFFC9B6F5))
                                 )
                             )
-                            .clickable { state.say("自定义取色规划中") },
+                            .clickable { pickOpen = true },
                         contentAlignment = Alignment.Center,
                     ) { Icon(androidx.compose.material.icons.Icons.Rounded.Add, null, tint = Color.White, modifier = Modifier.size(16.dp)) }
                 }
@@ -460,6 +500,18 @@ fun BgColorScreen(state: CherryState, onBack: () -> Unit, onPickImage: () -> Uni
             onApply()
         })
     }
+
+    if (pickOpen) {
+        HsvPickDialog(
+            initial = Color(state.bgColor),
+            onDismiss = { pickOpen = false },
+            onPick = { c ->
+                pickOpen = false
+                state.bgColor = c.toArgb()
+                selected = -1
+            },
+        )
+    }
 }
 
 private fun colorName(index: Int): String = when (index) {
@@ -480,6 +532,17 @@ fun BgImageScreen(state: CherryState, onBack: () -> Unit, onPickGallery: () -> U
     var bgBitmap by remember { mutableStateOf<Bitmap?>(state.bgImage) }
     var blur by remember { mutableStateOf(state.bgBlur) }
     var bright by remember { mutableStateOf(state.bgBright) }
+    var scenes by remember { mutableStateOf(listOf<Bitmap>()) }
+    var gradientIndex by remember { mutableIntStateOf(-1) }
+    var sceneIndex by remember { mutableIntStateOf(-1) }
+
+    LaunchedEffect(Unit) {
+        scenes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            (1..4).mapNotNull { i ->
+                runCatching { ImageUtils.loadAsset(state.appContext, "samples/scene_$i.jpg", 900) }.getOrNull()
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         if (bgBitmap == null) {
@@ -530,6 +593,12 @@ fun BgImageScreen(state: CherryState, onBack: () -> Unit, onPickGallery: () -> U
             Spacer(Modifier.height(12.dp))
             LabelRow("选择背景图", "＋ 从相册添加", PinkDeep)
             Spacer(Modifier.height(8.dp))
+            val gradients = listOf(
+                listOf(Color(0xFFFFD9E6), Color(0xFFC9B6F5)),
+                listOf(Color(0xFFA8E6CF), Color(0xFFA9D9F5)),
+                listOf(Color(0xFFFFE29A), Color(0xFFFF9EBB)),
+                listOf(Color(0xFFF6E3EB), Color(0xFFFFF6F9)),
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(
                     Modifier
@@ -540,22 +609,48 @@ fun BgImageScreen(state: CherryState, onBack: () -> Unit, onPickGallery: () -> U
                 ) {
                     bgBitmap?.let { Image(it.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                 }
-                listOf(
-                    listOf(Color(0xFFFFD9E6), Color(0xFFC9B6F5)),
-                    listOf(Color(0xFFA8E6CF), Color(0xFFA9D9F5)),
-                    listOf(Color(0xFFFFE29A), Color(0xFFFF9EBB)),
-                ).forEach { pair ->
+                gradients.forEachIndexed { i, pair ->
                     Box(
                         Modifier
                             .size(60.dp)
                             .clip(RoundedCornerShape(13.dp))
+                            .border(if (i == gradientIndex) 2.5.dp else 0.dp, if (i == gradientIndex) Pink else Color.Transparent, RoundedCornerShape(13.dp))
                             .background(androidx.compose.ui.graphics.Brush.linearGradient(pair))
-                            .clickable { state.say("内置渐变素材规划中") }
+                            .clickable {
+                                val cut = state.edited ?: state.cutout
+                                gradientIndex = i
+                                sceneIndex = -1
+                                bgBitmap = com.changebg.core.Effects.gradientBitmap(
+                                    cut?.width ?: 900, cut?.height ?: 600, pair.map { it.toArgb() }, 135f,
+                                )
+                            },
                     )
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            Text("内置「奶油渐变」素材 · AI 场景生成规划中", fontSize = 10.sp, color = Ink3)
+            Spacer(Modifier.height(12.dp))
+            if (scenes.isNotEmpty()) {
+                Text("AI 场景（本地预置 · 免登录）", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Ink2)
+                Spacer(Modifier.height(7.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    scenes.forEachIndexed { i, bmp ->
+                        Box(
+                            Modifier
+                                .size(66.dp)
+                                .clip(RoundedCornerShape(13.dp))
+                                .border(if (i == sceneIndex) 2.5.dp else 0.dp, if (i == sceneIndex) Pink else Color.Transparent, RoundedCornerShape(13.dp))
+                                .clickable {
+                                    sceneIndex = i
+                                    gradientIndex = -1
+                                    bgBitmap = bmp
+                                },
+                        ) {
+                            Image(bmp.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            Text("内置渐变 / AI 场景均为本地素材，不联网、不上传照片", fontSize = 10.sp, color = Ink3)
             Spacer(Modifier.height(12.dp))
             SoftCard {
                 LabelRow("背景模糊", "${(blur * 100).toInt()}%")
@@ -650,7 +745,7 @@ fun RefineScreen(state: CherryState, onBack: () -> Unit) {
                             }
                             touch?.let { p ->
                                 drawCircle(
-                                    color = if (state.eraseMode) Pink.copy(alpha = .55f) else MintInk.copy(alpha = .55f),
+                                    color = if (state.smartMode) ButterInk.copy(alpha = .6f) else if (state.eraseMode) Pink.copy(alpha = .55f) else MintInk.copy(alpha = .55f),
                                     radius = state.brushSize * 60f,
                                     center = p,
                                     style = Stroke(width = 2.5f),
@@ -662,9 +757,15 @@ fun RefineScreen(state: CherryState, onBack: () -> Unit) {
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                ModeCard("擦除", Icons.Rounded.Brush, state.eraseMode, Modifier.weight(1f)) { state.eraseMode = true }
-                ModeCard("恢复", Icons.Rounded.AutoFixHigh, !state.eraseMode, Modifier.weight(1f)) { state.eraseMode = false }
-                ModeCard("智能笔", Icons.Rounded.Edit, false, Modifier.weight(1f)) { state.say("智能笔规划中") }
+                ModeCard("擦除", Icons.Rounded.Brush, state.eraseMode && !state.smartMode, Modifier.weight(1f)) {
+                    state.eraseMode = true; state.smartMode = false
+                }
+                ModeCard("恢复", Icons.Rounded.AutoFixHigh, !state.eraseMode && !state.smartMode, Modifier.weight(1f)) {
+                    state.eraseMode = false; state.smartMode = false
+                }
+                ModeCard("智能笔", Icons.Rounded.Edit, state.smartMode, Modifier.weight(1f)) {
+                    state.eraseMode = true; state.smartMode = true
+                }
             }
             Spacer(Modifier.height(12.dp))
             SoftCard {
@@ -721,7 +822,10 @@ private fun paintAt(
     val canvas = android.graphics.Canvas(target)
     val px = x * scale
     val py = y * scale
-    if (state.eraseMode) {
+    if (state.smartMode) {
+        // 智能笔：只擦边缘带，保护内部实心区域
+        com.changebg.core.Effects.smartErase(target, px, py, radius)
+    } else if (state.eraseMode) {
         val paint = Paint().apply {
             xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
             isAntiAlias = true
@@ -819,10 +923,23 @@ fun ExportScreen(
                             shareImage(context, cut, formatIndex)
                         }
                         ShareTile("文件", Icons.Rounded.Check, com.changebg.ui.theme.LavPale, LavInk) {
-                            state.say("导出到文件规划中")
+                            val bmp = if (formatIndex == 0) cut else ImageUtils.compositeOnColor(cut, android.graphics.Color.WHITE)
+                            runCatching {
+                                com.changebg.core.Effects.saveToDownloads(
+                                    context, bmp, "cherry_${System.currentTimeMillis()}.png",
+                                )
+                            }.onSuccess { savedMsg = "已导出到 下载/CherryCut" }
+                                .onFailure { savedMsg = "导出失败：${it.message}" }
                         }
                         ShareTile("存为贴纸", Icons.Rounded.Style, com.changebg.ui.theme.ButterPale, com.changebg.ui.theme.ButterInk) {
-                            state.say("贴纸导出规划中")
+                            runCatching {
+                                val sticker = com.changebg.core.Effects.stickerize(cut, 1200)
+                                ImageUtils.saveToGallery(context, sticker, "sticker_${System.currentTimeMillis()}.png", true)
+                                sticker
+                            }.onSuccess { sticker ->
+                                state.addWork(sticker, null, "贴纸")
+                                savedMsg = "已存为 1200×1200 贴纸"
+                            }.onFailure { savedMsg = "贴纸导出失败：${it.message}" }
                         }
                     }
                 }
